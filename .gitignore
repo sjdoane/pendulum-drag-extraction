@@ -1,0 +1,36 @@
+# MATLAB intermediate output
+trials.mat
+analysis_results.mat
+*.asv
+*.autosave
+slprj/
+codegen/
+
+# Build artifacts from the LaTeX report
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+
+# Generated artifacts from appendix_calculations.m
+appendix_calculations.txt
+docs/appendix_calculations.tex
+
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*~
+
+# Local environment
+.env

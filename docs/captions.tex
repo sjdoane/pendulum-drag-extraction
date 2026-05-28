@@ -1,0 +1,79 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{siunitx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, urlcolor=blue, linkcolor=black, citecolor=black}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{1.0em}{0.4em}
+\titlespacing*{\subsection}{0pt}{0.7em}{0.3em}
+
+\title{Figure Captions \\ \large Pendulum Drag-Coefficient Project}
+\author{Samuel Doane}
+\date{May 2026}
+
+\begin{document}
+\maketitle
+
+\noindent
+This document collects suggested captions for every figure produced by the analysis pipeline.  Each caption is written to be self-contained: the figure plus its caption should communicate the key observation without requiring the surrounding text.  Multi-panel figures use lower-case letters \textbf{(a)}, \textbf{(b)}, \ldots\ to refer to individual panels.
+
+\section*{Preprocessing diagnostics}
+
+\paragraph{\texttt{preprocessing\_demo.png}.}
+Single-trial illustration of the release-detection and trim pipeline applied to every recording before model fitting (representative cylinder \SI{20}{\degree} trial).  \textbf{(a)} The full raw signal showing the held interval, the detected release instant, the \SI{0.10}{s} post-release wobble buffer, and the analysis window terminating at the stabilization point (defined as the first time the forward-looking envelope drops below \SI{1}{\degree} and stays there).  \textbf{(b)} A zoomed view of the release region (${\sim}\SI{0.8}{s}$ wide) confirming that the buffer cleanly excludes the operator pin-disengage transient before the analysis window begins.
+
+\paragraph{\texttt{alignment\_demo.png}.}
+Cross-trial angle normalization applied within each nominal-amplitude group.  \textbf{(a)} Bar plot of measured held angles for every trial at a single nominal angle, colored by bob shape; the dashed line marks the cross-trial median taken as the canonical held value.  \textbf{(b)} Trimmed signals overlaid after applying a per-trial constant offset that aligns each held value to the canonical value.  The shift is sub-degree in every case and does not affect any time derivative of the signal.
+
+\section*{Period-vs-amplitude analysis}
+
+\paragraph{Figure~1 --- Period-vs-amplitude.}
+Period of the free-decay pendulum compared against the Fulcher--Davis nonlinear-pendulum series.  \textbf{(a)} First-cycle period measured for each \linebreak (shape, nominal-amplitude) group; error bars show one standard deviation across replicate trials.  The solid black curve is the analytic series $T(\theta_0) = T_0\,[1 + \theta_0^{2}/16 + 11\theta_0^{4}/3072 + \ldots]$ evaluated with the cross-shape mean small-angle period $T_0$; the dashed horizontal line marks $T_0$ itself.  \textbf{(b)} Per-oscillation period evolution within a representative \SI{60}{\degree} trial of each shape, as amplitude decays through the trial.  Shape colors collapse onto the same Fulcher--Davis curve, confirming that period depends only on instantaneous amplitude and not on bob shape.
+
+\paragraph{Figure~2 --- Period error vs amplitude, per model.}
+Per-cycle period error $(T_{\text{sim}} - T_{\text{meas}})/T_{\text{meas}}$, binned by \emph{instantaneous} amplitude rather than initial amplitude, so every trial contributes data points across the amplitude range it traverses during decay.  Markers and lines show the mean across all trials passing through each bin, separated by bob shape; error bars are one standard deviation.  \textbf{(a)} M1 (small-angle linear) shows up to $-5\%$ error at large amplitude, with the dashed red line marking the angle at which mean error first exceeds the $\pm 1\%$ threshold (the conventional small-angle validity boundary, ${\sim}22$--$25^{\circ}$).  \textbf{(b--d)} M2, M3, and M4 all reproduce the period to better than $\pm 1\%$ across the full \SIrange{5}{60}{\degree} range, confirming that the nonlinear restoring term and not the damping terms is what fixes M1's period error.
+
+\section*{Trace fits}
+
+\paragraph{Figures~3a/3b/3c --- Representative trace fits at three time windows.}
+Three slide-paired figures (\texttt{fig03\_trace\_early.png}, \texttt{fig03\_trace\_middle.png}, \texttt{fig03\_trace\_late.png}) showing the same \SI{60}{\degree} cylinder trial at three diagnostic time windows.  In each: \textbf{(a)} the full \SI{30}{s} time series with measured signal (black) overlaid by the four model fits (M1--M4), with the highlighted window shaded; \textbf{(b)} the highlighted window enlarged.  The early window (\SIrange{1}{4}{s}) shows that all models track the large-amplitude oscillation closely; the middle window (\SIrange{10}{13}{s}) reveals M1's growing phase error as the small-angle approximation breaks; the late window (\SIrange{25}{28}{s}) at the trial's residual ${\sim}10^{\circ}$ amplitude shows M2/M3/M4 still tracking measurement well while M1 has drifted out of phase.
+
+\paragraph{\texttt{fig03b\_residual\_envelopes.png}.}
+Hilbert-transform residual envelopes $|\theta_{\text{sim}}(t) - \theta_{\text{meas}}(t)|$ for the same trial, plotted on a dual y-axis (M1 on the left axis with full \SIrange{0}{60}{\degree} range; M2/M3/M4 on the right axis at \SIrange{0}{2}{\degree}).  M1's envelope grows to ${\sim}\SI{50}{\degree}$ by mid-trial; M2 caps at ${\sim}\SI{2}{\degree}$; M3 and M4 remain near \SI{1}{\degree} throughout.  The dual-axis layout is necessary because M1's residual is roughly $25\times$ larger than the better models'.
+
+\paragraph{\texttt{fig03c\_traces\_by\_angle.png}.}
+Four-panel comparison of model fits across initial amplitudes \textbf{(a)}~\SI{10}{\degree}, \textbf{(b)}~\SI{20}{\degree}, \textbf{(c)}~\SI{40}{\degree}, and \textbf{(d)}~\SI{60}{\degree} (cylinder shape, single representative trial each).  M1 closely tracks the data at \SI{10}{\degree} but drifts visibly out of phase by mid-trial at higher amplitudes; M2--M4 track the measurement throughout in every panel.  The Coulomb signature (data terminating abruptly rather than asymptotically approaching zero) becomes visible at the lowest amplitudes where the friction-stop threshold $\gamma/\omega_n^{2} \approx 0.27^{\circ}$ is reached during the recording.
+
+\section*{Drag coefficient extraction}
+
+\paragraph{Figure~4 --- Drag coefficient extraction by method.}
+Sphere-anchored extracted $C_D$ (vertical axis) plotted against literature $C_D$ (horizontal axis) for the four bob shapes; the dashed line is the $1{:}1$ identity.  Vertical error bars are the standard error of the per-trial mean, and horizontal bars are the literature uncertainty range.  \textbf{(a)} Method B (M3 lumped damping converted to equivalent quadratic-drag $\alpha$ via per-cycle energy balance, then to $C_D$); shape values land within \SI{0}{\percent}--\SI{25}{\percent} of literature.  \textbf{(b)} Method A (M4 quadratic-drag coefficient $\alpha$ used directly); the same calculation procedure applied to the M4 fit returns much weaker shape discrimination because the M4 ODE optimizer can trade $\alpha$ off against the Coulomb $\gamma$ at high amplitude, so the apparent $C_D$ values are systematically biased toward each other.  Method B is the cleaner extraction; Method A is shown as a diagnostic of the M4 optimizer behavior.
+
+\section*{Model goodness-of-fit and decay diagnostics}
+
+\paragraph{\texttt{fig05b\_model\_R2.png}.}
+Coefficient of determination $R^{2}$ versus initial amplitude $\theta_0$ for each of the four damping models, averaged across all four bob shapes (markers and lines) with error bars showing one standard deviation across the trials at each amplitude.  M1 collapses below $R^{2} = 0$ at large amplitude, confirming the small-angle approximation breaks completely; M2/M3/M4 cluster near $R^{2} = 1$ for $\theta_0 \ge 25^{\circ}$.  At the lowest amplitudes ($\theta_0 \le 15^{\circ}$) all models lose accuracy because the trials decay in only a few cycles and the fit is poorly constrained.
+
+\paragraph{\texttt{fig05c\_envelope\_decay.png}.}
+Peak-amplitude envelope on a semilog $y$ axis for the representative \SI{60}{\degree} trial of each shape (one panel per shape).  Measured peaks (filled markers, shape-coded color) are overlaid with M1 (blue dashed) and M4 (red solid) simulated peak envelopes.  M1's exponential decay manifests as a straight line on the log axis; M4 captures the gradual flattening of the measured peaks at late half-cycle numbers, where Coulomb friction begins to dominate over aerodynamic drag.  The y-range of each panel is scaled to the data so the curvature near the friction-stop floor is visible.
+
+\paragraph{\texttt{fig05d\_gamma\_consistency.png} --- Coulomb friction consistency across shapes.}
+Per-trial fitted Coulomb parameter $\gamma$ from the M4 fits, with low-quality fits ($R^{2} < 0.95$) excluded.  Small markers are individual trials, jittered horizontally for visibility; the large symbol with error bar is the per-shape mean and one standard deviation across trials.  The dashed horizontal line is the cross-shape mean.  $\gamma$ should be approximately shape-independent because it represents pivot-bearing friction; the modest residual spread reflects per-trial fit noise rather than a real shape dependence.
+
+\paragraph{\texttt{fig05e\_envelope\_comparison.png}.}
+Combined envelope-decay comparison overlaying all four shapes at $\theta_0 \approx \SI{60}{\degree}$ on a single semilog plot.  Steeper downward slope corresponds to faster envelope decay and thus larger effective drag.  The bowl (anemometer-cup, $C_D \approx 1.4$) decays fastest; the sphere ($C_D \approx 0.47$) slowest, consistent with the C\textsubscript{D} ranking from the literature.
+
+\section*{Energy budget and engineering applications}
+
+\paragraph{Figure~7 --- Damping mechanism energy budget per shape.}
+Decomposition of the per-cycle energy loss into the three damping mechanisms, plotted on log--log axes (one panel per shape).  Gray dots are the measured per-cycle energy loss from raw peak pairs.  Solid lines are the analytical contributions of each mechanism using ELPC-fitted parameters: orange (slope~1) is Coulomb $4\gamma A$; blue (slope~2) is linear viscous $2\pi\beta_p\omega A^{2}$; red (slope~3) is quadratic aerodynamic drag $(8/3)\alpha\omega^{2}A^{3}$.  The black dashed line is the sum and matches the measured data by construction.  The crossover amplitudes where one mechanism overtakes another vary by shape and identify which physics dominates the dissipation at any given amplitude.
+
+\paragraph{Figure~6 --- Rocket reentry passive damping by stabilizer shape.}
+Numerical simulation of the angular dynamics of a reentry vehicle with the four candidate stabilizers, using the literature $C_D$ values directly (sphere $0.47$, cylinder $0.82$, cube $1.05$, bowl $1.40$).  \textbf{(a)} Angle-of-attack $\alpha$ versus time over the first \SI{40}{s} of simulated descent, starting from a \SI{30}{\degree} perturbation.  \textbf{(b)} Peak-amplitude envelope on a semilog axis for the full simulation, showing that the bowl settles roughly twice as fast as the sphere despite identical mass, geometry, and dynamic pressure.  Conditions ($\omega_n$, altitude, freestream velocity, Reynolds number) are listed in the figure header.
+
+\paragraph{Figure~8 --- Basin of attraction (\texttt{fig08\_basin\_of\_attraction.png}).}
+Basin of attraction for each shape's reentry-stabilization dynamics (one panel per shape).  Color of each grid cell encodes the outcome of a \SI{30}{s} simulation initialized at $(\alpha_0, \dot\alpha_0)$: green = bounded swing that eventually settles to $\alpha = 0$ (stable); red = trajectory crosses $|\alpha| = \pi$ within the simulation window (tumble, vehicle loses orientation).  The black curves are the undamped separatrix $\dot\alpha = \pm 2\omega_n \cos(\alpha/2)$, which would be the basin boundary in the absence of drag.  Markers indicate stable (filled star) and unstable (cross) equilibria.  The amount by which the green region extends \emph{beyond} the separatrix is the disturbance margin that drag adds; higher-$C_D$ shapes (bowl, cube) have visibly larger basins, demonstrating that the same drag coefficient measured statically in the pendulum experiment translates directly into a larger dynamic stability margin against reentry perturbations.  The basin coverage percentage in each panel title summarizes this in a single number.
+
+\end{document}

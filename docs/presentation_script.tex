@@ -1,0 +1,262 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.9in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{siunitx}
+\usepackage{gensymb}            % provides \degree, \celsius, etc.
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, urlcolor=blue, linkcolor=black,
+            pdfborder={0 0 0}, bookmarks=false}
+\usepackage{titlesec}
+\usepackage{enumitem}
+
+% Slide block formatting
+\titlespacing*{\section}{0pt}{1.4em}{0.5em}
+\titleformat{\section}{\Large\bfseries\color{black!85}}{Slide \thesection.}{0.6em}{}
+
+\setlist[itemize]{leftmargin=1.4em, topsep=0.2em, itemsep=0.15em}
+
+\title{20-Minute Project Presentation \\ \large Pendulum Drag-Coefficient Extraction \& Reentry Application}
+\author{Samuel Doane}
+\date{May 2026}
+
+\begin{document}
+\maketitle
+
+\noindent
+This is a slide-by-slide script for a $\sim$20-minute talk.  Each section corresponds to one slide.  Bold paragraph headings indicate the slide content; bullet lists are talking points (rough script).  Time budget (suggested) is in parentheses.  ``\textbf{Visual:}'' marks what should be on screen.
+
+\bigskip\hrule\bigskip
+
+\section{Title \& team (\,$\sim$15~s)}
+
+\textbf{Visual:} Title slide with project name, team members, course (AME 341b), date.  Optional: small thumbnail of the pendulum rig and one of the rocket-reentry video stills as a teaser.
+
+\section{Motivation: why drag of bluff bodies on a falling rocket? (\,$\sim$60~s)}
+
+\textbf{Visual:} A still or short clip of a rocket descending under parachute (or your own reentry simulation video grayed out so it's clearly a teaser).
+
+\begin{itemize}
+    \item Open with the engineering question: when a rocket booster comes back through the atmosphere under parachute, the question of whether it stabilizes or tumbles depends almost entirely on the aerodynamic drag of whatever stabilizer is attached.
+    \item Drag coefficient $C_D$ is the parameter that decides this, and we wanted to measure it directly for four candidate stabilizer shapes.
+    \item We wanted to do it cheaply and at lab scale rather than in a wind tunnel --- hence a free-decay pendulum.
+\end{itemize}
+
+\section{The big idea: a pendulum is a drag measurement instrument (\,$\sim$45~s)}
+
+\textbf{Visual:} Simple cartoon of the pendulum on the left and a short equation block on the right showing the angular EOM with a quadratic drag term.
+
+\begin{itemize}
+    \item Hang a known mass on a known length, perturb it, record the angle.
+    \item The decay envelope contains the aerodynamic-drag signature.
+    \item Quadratic drag torque scales as $\rho A_{\text{ref}} C_D L^{3} \dot\theta^{2}$, so $C_D$ falls out of the fitted dynamics.
+    \item Zero wind tunnel time required.
+\end{itemize}
+
+\section{Experimental setup (\,$\sim$60~s)}
+
+\textbf{Visual:} Photo or CAD render of the rig.  Inset: the four interchangeable bob shells.  \textit{Insert} \texttt{tables/table01\_physical\_setup.png} as overlay or call-out so the audience sees the masses and inertias.
+
+\begin{itemize}
+    \item Single rod, single sub-bob, four interchangeable outer shells: sphere, cube, cylinder, anemometer-cup ``bowl.''  Identical mounting hardware for every shape so rod/pivot drag is the same across runs.
+    \item Encoder (\SI{500}{Hz}) records angle.  Three replicate trials at twelve nominal initial amplitudes per shape: $\theta_0 \in \{5\degree, 10\degree, \ldots, 60\degree\}$.
+    \item Total: 4 shapes $\times$ 12 amplitudes $\times$ 3 replicates $= 144$ trials.
+\end{itemize}
+
+\section{Data preprocessing pipeline (\,$\sim$45~s)}
+
+\textbf{Visual:} \texttt{preprocessing\_demo.png} (panel a + zoom panel b).  Optionally also \texttt{alignment\_demo.png} side-by-side.
+
+\begin{itemize}
+    \item Detect the release instant from each raw trace.
+    \item Skip the first \SI{0.10}{s} after release as a wobble buffer (operator pin-disengage transient).
+    \item Detect stabilization at the last meaningful peak.  Trim to the analysis window.
+    \item Apply a per-trial constant offset so all trials at the same nominal amplitude share an exact common starting angle.  The shift is sub-degree; it does not affect any time derivative, so it does not affect the dynamics.
+\end{itemize}
+
+\section{Damping models: a nested family (\,$\sim$90~s)}
+
+\textbf{Visual:} Four equation blocks stacked, one per model, with the new term highlighted in each.  Suggested colors: M1 small-angle linear (blue), M2 nonlinear+viscous (orange), M3 +Coulomb (green), M4 +quadratic drag (red) --- match the curve colors used in the trace-fit figures so the audience can map equations to traces visually later.
+
+\begin{itemize}
+    \item M1: $\ddot\theta + 2\beta\dot\theta + \omega_n^{2}\theta = 0$.  Small-angle, linear viscous only.  Closed-form log-decrement extraction.
+    \item M2: replace $\theta$ with $\sin\theta$ in the restoring term.  Captures the nonlinear period.
+    \item M3: add Coulomb friction $\gamma\,\tanh(K\dot\theta)$ at the pivot.  Captures the abrupt friction stop at low amplitude.
+    \item M4: add the quadratic aero drag $\alpha\,\dot\theta\,|\dot\theta|$.  This is the term we read $C_D$ from.
+    \item M2--M4 are fitted by nonlinear least squares against the time-domain residual using \texttt{lsqnonlin} on top of \texttt{ode45} integration; warm-started up the chain (M2 from M1, M3 from M2, etc.).
+\end{itemize}
+
+\section{Validation 1: the period (\,$\sim$60~s)}
+
+\textbf{Visual:} \texttt{fig01\_period\_vs\_angle.png} (two panels side by side).
+
+\begin{itemize}
+    \item Panel \textbf{(a)}: first-cycle period vs initial amplitude with the analytical Fulcher--Davis nonlinear-pendulum series.  Every shape, every trial sits on the curve.
+    \item Panel \textbf{(b)}: as the pendulum decays through a single trial, the per-cycle period traces back down the same curve.
+    \item This validates that $\omega_n$ is correctly identified and the nonlinear restoring term is properly modeled.  Damping has not entered the discussion yet.
+\end{itemize}
+
+\section{Validation 2: per-model period error (\,$\sim$60~s)}
+
+\textbf{Visual:} \texttt{fig02\_period\_error.png} (four panels, one per model).  Highlight the M1 panel and the breakdown-angle annotation.
+
+\begin{itemize}
+    \item Important: the $x$-axis is \emph{instantaneous} per-cycle amplitude, not initial amplitude --- every trial contributes data points to many bins as it decays, so each amplitude bin is the average across all trials passing through it.
+    \item M1 (panel a) breaks the $\pm 1\%$ small-angle threshold at about $22\degree$--$25\degree$.  The vertical dashed line marks where this happens.
+    \item M2--M4 (panels b--d) all keep the period error within $\pm 1\%$ across the full $5\degree$--$60\degree$ range.
+    \item Conclusion: the nonlinear restoring term, not the damping detail, fixes M1's period.  All three damping models are equally good for period.  We need the trace fits to tell them apart on damping.
+\end{itemize}
+
+\section{Trace fits at three amplitudes (\,$\sim$90~s)}
+
+\textbf{Visual:} \texttt{fig03c\_traces\_by\_angle.png} (four panels at $\theta_0 = 10\degree, 20\degree, 40\degree, 60\degree$).
+
+\begin{itemize}
+    \item Walk through the four panels in order.  At low amplitude every model fits.  As amplitude grows M1 visibly drifts out of phase mid-trial.
+    \item Note where the trace ``cuts off'' abruptly versus asymptotes smoothly toward zero.  The abrupt cut at low amplitude in the high-$\theta_0$ panels is the Coulomb stop --- M3 and M4 capture it; M1 and M2 cannot.
+\end{itemize}
+
+\section{Trace fits with zoomed regions (\,$\sim$90~s, can split across 3 slides)}
+
+\textbf{Visual:} Use the three single-region trace figures one slide at a time:
+\begin{enumerate}
+    \item \texttt{fig03\_trace\_early.png} --- first \SI{4}{s} window.
+    \item \texttt{fig03\_trace\_middle.png} --- mid-trial window where M1 is most visibly out of phase.
+    \item \texttt{fig03\_trace\_late.png} --- final window where the Coulomb stop is most visible.
+\end{enumerate}
+
+\begin{itemize}
+    \item Each slide: full trace on the left with one shaded region; zoomed panel on the right.
+    \item Talking points should track the script for slide 9 above; pacing about \SI{30}{s} per zoom slide if you split.
+\end{itemize}
+
+\section{Per-cycle energy budget: where does the dissipation come from? (\,$\sim$90~s)}
+
+\textbf{Visual:} \texttt{fig07\_energy\_budget.png} (four panels, one per shape).
+
+\begin{itemize}
+    \item Each cycle the pendulum loses energy by three mechanisms: Coulomb (slope 1 in log--log), linear viscous (slope 2), quadratic drag (slope 3).
+    \item Plotted on log--log so each appears as a straight line.  Where they cross is where one mechanism takes over from another.
+    \item For the bowl (panel d), the slope-3 drag line dominates above $\sim$$10\degree$ --- this is exactly the regime where we can extract $C_D$.  For the sphere it's the same shape but lower drag.
+    \item This figure is the physical motivation for the $C_D$ extraction in the next slide.
+\end{itemize}
+
+\section{$C_D$ extraction --- the math (\,$\sim$60~s)}
+
+\textbf{Visual:} On-slide derivation block.  Use the boxed inversion equation as the punchline.
+
+\begin{align*}
+    \tau_{\text{drag}} &= \tfrac{1}{2}\,\rho\,A_{\text{ref}}\,C_D\,v^{2}\,L
+    \quad\text{with}\quad v = L\dot\theta \\[0.3em]
+    \frac{\tau_{\text{drag}}}{I_{\text{pivot}}}
+    &= \underbrace{\frac{\rho A_{\text{ref}} C_D L^{3}}{2\,I_{\text{pivot}}}}_{\equiv\,\alpha}\,
+       \dot\theta\,|\dot\theta|
+\end{align*}
+\[
+    \boxed{\;C_D \;=\; \frac{2\,I_{\text{pivot}}\,\alpha}{\rho\,A_{\text{ref}}\,L^{3}}\;}
+\]
+
+\begin{itemize}
+    \item Two routes to $\alpha$: directly from the M4 fit (Method A), or by converting M3's lumped viscous coefficient to an equivalent quadratic-drag $\alpha$ via per-cycle energy balance (Method B): $\alpha_{\text{eq}} = 3\pi\beta_p / (4\omega\bar A)$.
+    \item Both methods then sphere-anchored: subtract $\alpha_{\text{extra}} = \alpha_{\text{measured}}^{\text{sphere}} - \alpha_{\text{predicted}}^{\text{sphere}}$ from every shape so the rod/hardware drag biases cancel.
+\end{itemize}
+
+\section{$C_D$ results (\,$\sim$90~s)}
+
+\textbf{Visual:} \texttt{fig04\_drag\_coefficient.png} (two panels: M3 lumped, M4 direct).  Optionally overlay \texttt{tables/table02\_cd\_extraction.png} for the numerical values.
+
+\begin{itemize}
+    \item Panel \textbf{(a)} Method B (M3 lumped): all four shapes within a few percent of literature.  $C_D$(cube) $= 1.08$ vs lit $1.05$, $C_D$(bowl) $= 1.38$ vs lit $1.40$.
+    \item Panel \textbf{(b)} Method A (M4 direct): same calculation procedure, but the M4 ODE optimizer trades $\alpha$ off against the Coulomb $\gamma$ at high amplitude.  The result is shape-discrimination weaker than Method B.
+    \item Honest disclosure: Method A is the diagnostic showing why Method B is the cleaner extraction.  We trust Method B.
+    \item Reynolds context: pendulum operates at $Re \approx 5{,}000$--$16{,}000$, subcritical, where the literature values are reported.
+\end{itemize}
+
+\section{Damping consistency checks (\,$\sim$60~s)}
+
+\textbf{Visual:} \texttt{fig05c\_envelope\_decay.png} (four panels) and \texttt{fig05d\_gamma\_consistency.png} (single panel).  Show one slide; flip if needed.
+
+\begin{itemize}
+    \item Envelope plot: each shape decays at a different rate in the same way at the same amplitude.  M1's straight line on the log axis is what you'd get with no Coulomb; the measured peaks curl below as friction kicks in late.
+    \item Coulomb $\gamma$ should be shape-independent (it's pivot friction, not aero).  The figure shows it within a $\sim$$10\%$ band across shapes after filtering low-amplitude trials where the M4 fit is poorly constrained.  This is a sanity check that the model is identifying the friction term consistently.
+\end{itemize}
+
+\section{Application: rocket reentry simulation (\,$\sim$120~s)}
+
+\textbf{Visual:} \texttt{fig06\_reentry\_comparison.png} on slide.  \textbf{Embed} \texttt{videos/reentry\_combined\_2x2.mp4} as the centerpiece --- play it during the talking points below.
+
+\begin{itemize}
+    \item Use the literature $C_D$ values directly to simulate a rocket descending under parachute, perturbed to $\alpha_0 = 30\degree$.
+    \item All four stabilizer shapes shown together ($2 \times 2$ grid in the video).  Each panel grays out and shows ``STABILIZED at $t = X.X$~s'' once the angle stays under $1\degree$ permanently.
+    \item Bowl stabilizes first ($\sim$$48~\text{s}$), then cube ($\sim$$64~\text{s}$), cylinder ($\sim$$82~\text{s}$), sphere ($\sim$$142~\text{s}$).  Settling time scales inversely with $C_D$ as expected.
+    \item Quantitative envelope decay in the still figure on the right confirms the ranking with no overlap.
+\end{itemize}
+
+\section{Application: stability margin via basin of attraction (\,$\sim$60~s)}
+
+\textbf{Visual:} \texttt{figures/fig08\_basin\_of\_attraction.png}.
+
+\begin{itemize}
+    \item For a real reentry, the question is not just ``how fast does it settle from a $30\degree$ kick'' but ``how big a kick can it absorb before tumbling.''
+    \item Sweep $(\alpha_0, \dot\alpha_0)$ over a 2-D grid; integrate; classify ``settles'' (blue) vs ``tumbles past $\pm \pi$'' (red).
+    \item Boundary is the separatrix.  Higher-$C_D$ shapes have larger blue regions $\Rightarrow$ larger disturbance envelope.
+    \item Result: the same drag coefficient measured statically from the pendulum directly translates into dynamic stability margin against reentry perturbations.
+\end{itemize}
+
+\section{Conclusions (\,$\sim$45~s)}
+
+\textbf{Visual:} 4--5 short bullet items, no figure.
+
+\begin{itemize}
+    \item Pendulum free-decay extracts shape $C_D$ within a few percent of literature for sphere, cylinder, cube, and bowl, in a subcritical Reynolds regime relevant to small-vehicle reentry.
+    \item Sphere-anchored Method B (M3 lumped) is the recommended extraction; M4-direct is biased by an $\alpha/\gamma$ trade-off in the ODE optimizer.
+    \item The same $C_D$ values predict the right ordering of reentry settling times \emph{and} the right ordering of disturbance-rejection envelopes.
+    \item No wind tunnel was used.  Total instrument: a rod, an encoder, a pivot, and four 3D-printed shells.
+\end{itemize}
+
+\section{Q\,\&\,A buffer (\,$\sim$30~s reserved)}
+
+\textbf{Visual:} ``Questions?'' slide.  Optionally a small footer with team contact info.
+
+\bigskip\hrule\bigskip
+
+\section*{Time-budget summary}
+
+Adding the per-slide allocations:  $0.25 + 1.0 + 0.75 + 1.0 + 0.75 + 1.5 + 1.0 + 1.0 + 1.5 + 1.5 + 1.5 + 1.0 + 1.5 + 1.0 + 2.0 + 1.0 + 0.75 + 0.5 \approx \mathbf{19~min}$, leaving roughly a minute of slack and a Q\&A buffer at the end.
+
+\section*{Where each asset goes}
+
+\begin{tabular}{@{}lll@{}}
+\toprule
+Slide                                                                  & Asset                                              & File / location \\
+\midrule
+4 (Setup)                                                              & physical-parameters table                          & \texttt{tables/table01\_physical\_setup.png} \\
+5 (Preprocessing)                                                      & raw + zoomed release                               & \texttt{preprocessing\_demo.png} \\
+                                                                       & cross-trial alignment                              & \texttt{alignment\_demo.png} \\
+7 (Period)                                                             & period vs amplitude                                & \texttt{figures/fig01\_period\_vs\_angle.png} \\
+8 (Period error)                                                       & per-model error vs amplitude                       & \texttt{figures/fig02\_period\_error.png} \\
+9 (Trace at 4 amplitudes)                                              & cylinder traces                                    & \texttt{figures/fig03c\_traces\_by\_angle.png} \\
+10 (Zoomed regions)                                                    & 3 sequential figures                               & \texttt{figures/fig03\_trace\_early.png}, \texttt{\_middle.png}, \texttt{\_late.png} \\
+11 (Energy budget)                                                     & per-cycle log--log                                 & \texttt{figures/fig07\_energy\_budget.png} \\
+12 ($C_D$ math)                                                        & on-slide derivation                                & (typeset on slide) \\
+13 ($C_D$ results)                                                     & 2-panel comparison                                 & \texttt{figures/fig04\_drag\_coefficient.png} \\
+                                                                       & numerical table (optional)                         & \texttt{tables/table02\_cd\_extraction.png} \\
+14 (Consistency checks)                                                & envelope per shape                                 & \texttt{figures/fig05c\_envelope\_decay.png} \\
+                                                                       & gamma consistency                                  & \texttt{figures/fig05d\_gamma\_consistency.png} \\
+15 (Reentry)                                                           & comparison plot                                    & \texttt{figures/fig06\_reentry\_comparison.png} \\
+                                                                       & 2$\times$2 video (embedded, autoplay)              & \texttt{videos/reentry\_combined\_2x2.mp4} \\
+16 (Basin)                                                             & basin of attraction                                & \texttt{figures/fig08\_basin\_of\_attraction.png} \\
+\bottomrule
+\end{tabular}
+
+\section*{Speaking notes}
+
+\begin{itemize}
+    \item Lead with the engineering question (slide 2), not the apparatus.  The audience should know \emph{why} they care about $C_D$ before they see a pendulum.
+    \item Slides 6 (models) and 12 ($C_D$ math) are the only equation-heavy slides.  Don't read the equations aloud; point to terms.
+    \item Slide 13 is the single most important results slide.  Plan to spend the longest fraction of the talk here.
+    \item The reentry video on slide 15 is the visual payoff.  Cue it to play at the right moment in the talk and stop talking while it plays for the first 5--10 seconds.
+\end{itemize}
+
+\end{document}

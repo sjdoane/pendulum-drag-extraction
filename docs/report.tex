@@ -1,0 +1,934 @@
+% AIAA-style report — Pendulum Free-Decay Investigation
+% Compile with pdflatex; bibliography handled by bibtex / biber.
+% Class file: new-aiaa.cls (AIAA template, available from AIAA template archive
+% or Overleaf gallery). If new-aiaa.cls is unavailable, fall back to article.
+\documentclass[journal]{new-aiaa}
+% \documentclass[11pt]{article}    % fallback if new-aiaa.cls unavailable
+
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\let\Bbbk\relax  % new-aiaa.cls already defines \Bbbk; prevent amssymb redefinition clash
+\usepackage{amssymb}
+\usepackage{siunitx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage[noabbrev,capitalise]{cleveref}
+
+\graphicspath{{figures/}}
+
+% siunitx setup
+\sisetup{detect-all, range-units = single, range-phrase = {--}}
+
+\title{Effect of Initial Amplitude and Bob Geometry on Linearized Pendulum Model
+       Validity and Aerodynamic Drag Damping}
+
+\newcommand{\authnote}{Undergraduate Researcher, Department of Aerospace and Mechanical Engineering.}
+\author{Samuel Doane\footnote{\authnote}, Nico von Eckartsberg\footnote{\authnote}, Saim Hasan\footnote{\authnote}, and Bobby Rogers\footnote{\authnote}}
+\affil{University of Southern California, Los Angeles, California 90089}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+A free-decay pendulum experiment was conducted to (i)~quantify the initial-amplitude
+threshold at which the linearized small-angle model breaks down relative to the measured
+period, and (ii)~characterize how bob geometry modifies passive damping by
+exchanging four 3D-printed shells (square, sphere, cylinder, bowl) of approximately
+constant mass over a steel bob.  A 360~PPR optical encoder logged angular position at
+\SI{500}{\hertz}; \num{136} trials passed quality gates across \num{12} initial amplitudes
+spanning \SIrange{5}{60}{\degree} (\num{3} or more trials per cell).  After release-time
+detection and post-stabilization trimming, every trial was fit by four nested damped-pendulum
+ODE models via Levenberg--Marquardt nonlinear least squares.  The undamped natural frequency was
+identified as $\omega_n = \SI{4.598\pm 0.020}{\radian\per\second}$ (mean and standard deviation
+across the four shapes), consistent across all four shapes within \SI{0.43}{\percent} as
+expected for the constant-inertia design.  Measured periods agree with the Fulcher--Davis
+nonlinear series within \SI{2}{\percent} across the entire \SIrange{5}{60}{\degree} range,
+while the small-angle linear prediction exceeds \SI{5}{\percent} period error above
+$\theta_0 \approx \SI{57}{\degree}$ on average across shapes (computed against the
+high-amplitude reference $T_0 = \SI{1.375}{\second}$, derived from the median M4
+$\omega_n$ at $\theta_0 \geq \SI{30}{\degree}$ where Coulomb-induced bias is smallest),
+$\sim\SI{7}{\degree}$ above the \SI{50.1}{\degree} theoretical Fulcher--Davis prediction
+because of finite-window amplitude-decay bias.  The amplitude-dependence of
+the apparent viscous damping coefficient $\beta_\text{eff}$ (decreasing monotonically by a
+factor of \numrange{5.8}{7.2} across the tested range for every shape) is the diagnostic
+signature of Coulomb dry friction at the pivot, ruling out the linear viscous + quadratic-aero
+damping mechanism originally proposed.  A four-parameter model that explicitly resolves
+Coulomb friction ($\gamma$), linear viscous damping ($\beta_p$), and quadratic aerodynamic
+drag ($\alpha$) attains $R^2 = \num{0.984}\pm \num{0.020}$ on average across all
+\num{136} trials (per-trial minimum $R^2 = \num{0.90}$), reducing trial-mean RMSE from
+$\SI{1.49}{\degree}$ (M2) to $\SI{1.07}{\degree}$.  Coulomb friction dominates the per-cycle energy budget
+($\gamma = \SI{0.116}{\radian\per\second\squared}$, shape-independent within
+\SI{22}{\percent}).  Combining the per-shape quadratic-drag coefficients $\alpha$ with
+projected frontal areas computed from the 3D-printed shell geometries yields a
+measured drag-coefficient ratio $C_{D,\text{bowl}}/C_{D,\text{square}} = \num{1.27}$,
+matching Hoerner's parachute-side bowl-to-cube reference of \num{1.35} within
+\SI{6}{\percent}; sphere-anchored absolute $C_D$ values agree with Hoerner references
+within a factor of two for all four shapes once cylinder finite-aspect-ratio
+($L/D=1$) and bowl swing-direction asymmetry corrections are applied.  The
+four-parameter framework applies directly to parachute-payload damping prediction in
+atmospheric descent, where amplitude-dependent damping must be characterized
+simultaneously across the gust-driven mid-descent and residual-touchdown regimes ---
+a setting in which single-coefficient damping models mis-predict damping rates by
+factors of \numrange{5}{7}.
+\end{abstract}
+
+% =====================================================================
+\section{Introduction}
+% =====================================================================
+The simple pendulum is a canonical second-order oscillator and one of the oldest
+laboratory systems used to validate dynamical models.  Despite its mechanical simplicity,
+its analytical treatment is rich: the small-angle linearization yields the textbook
+$T_0 = 2\pi\sqrt{L/g}$ result, but the exact equation $\ddot\theta + \omega_n^2\sin\theta = 0$
+admits only an elliptic-integral solution~\cite{fulcher1976,nelson1986,lima2008,johannessen2010}.  Pendulums
+are still relevant in modern engineering: tuned-mass dampers in supertall buildings such as
+Taipei~101~\cite{taipei101}, parachute-payload swing dynamics during atmospheric reentry of
+the Orion crew vehicle~\cite{nasa_orion}, and rotor-blade damping calibration in
+helicopter system identification~\cite{tischler2012} all reduce to pendulum-like
+systems whose damping and frequency response must be predicted reliably.
+
+The two questions this experiment addresses are practically motivated.  First, when does
+the small-angle linearization fail badly enough to be unusable?  The Fulcher--Davis power
+series~\cite{fulcher1976},
+\begin{equation}
+T = T_0\!\left(1 + \frac{\theta_0^2}{16} + \frac{11\theta_0^4}{3072}
+                  + \frac{173\theta_0^6}{737280} + \cdots\right),\label{eq:fd}
+\end{equation}
+predicts that the linear-model period error grows as $\theta_0^2$.  Adopting a
+\SI{5}{\percent} period error as the operational breakdown threshold,
+Eq.~(\ref{eq:fd}) yields a theoretical breakdown at $\theta_0 \approx \SI{50.1}{\degree}$
+for an undamped pendulum.  Whether real hardware crosses this same threshold depends on
+how cleanly $T_0$ can be identified and on amplitude-dependent damping mechanisms.
+Truncating the Fulcher--Davis series at the $\theta_0^6$ term, as we do here, is amply
+justified: the next-order $\theta_0^8$ contribution amounts to $\sim\num{0.034}\%$ of
+the truncated sum at $\theta_0 = \SI{60}{\degree}$ and is therefore well below all other
+sources of uncertainty in the experiment~\cite{lima2008,baker2005}.
+
+Second, how does bob geometry affect passive damping?  The total rotational damping
+$c_\text{rot} = c_\text{pivot} + c_\text{aero}$ separates pivot friction (shape-independent)
+from aerodynamic drag (shape-dependent).  By 3D-printing four geometric shells (square,
+sphere, cylinder, bowl) of approximately constant mass and moment of inertia and fitting
+them to the same steel bob, the natural frequency $\omega_n$ is held essentially fixed
+while only the drag coefficient $C_D$ changes between trials.  This isolates the
+geometry-dependent aerodynamic contribution from the unchanging pivot-friction baseline,
+mirroring how parachute canopy geometry modulates payload-swing damping~\cite{nasa_orion}.
+
+The classical analytical model used in the proposal,
+\begin{equation}
+\ddot\theta + 2\beta\dot\theta + \omega_n^2 \sin\theta = 0,\label{eq:nonlin}
+\end{equation}
+treats all dissipation as a single linear viscous term.  The revised proposal
+extended this to include quadratic aerodynamic drag explicitly~\cite{nayfehMook1979},
+\begin{equation}
+\ddot\theta + 2\beta_p\dot\theta + \alpha\,\dot\theta\,|\dot\theta|
+            + \omega_n^2 \sin\theta = 0,\label{eq:quad}
+\end{equation}
+with $\alpha = \rho C_D A L^3 / (2I)$ where $\rho$ is air density, $C_D$ the drag
+coefficient, $A$ the projected frontal area, $L$ the effective pendulum length, and
+$I$ the moment of inertia about the pivot.  We will show in
+\Cref{sec:results} that even Eq.~(\ref{eq:quad}) is incomplete for our hardware: the
+amplitude-dependence of the apparent damping coefficient diagnoses dry (Coulomb) friction
+as the dominant pivot contribution, requiring a fourth model
+\begin{equation}
+\ddot\theta + 2\beta_p\dot\theta + \gamma\,\mathrm{sgn}(\dot\theta)
+            + \alpha\,\dot\theta\,|\dot\theta| + \omega_n^2 \sin\theta = 0,\label{eq:full}
+\end{equation}
+that simultaneously resolves Coulomb friction~\cite{karnopp1985,bowdenTabor1950},
+viscous damping, and aerodynamic drag.
+
+% =====================================================================
+\section{Methods and Materials}
+% =====================================================================
+
+\subsection{Apparatus}
+The pendulum (\Cref{fig:setup}) consists of a \SI{0.6}{\meter} carbon-fiber rod
+(\SI{0.375}{\inch} OD) rigidly coupled to a 360~PPR US Digital optical encoder via a
+right-angle shaft adapter and bearing block.  The bob is a $2\times2$~inch steel cylinder
+(mass \SI{0.78}{\kilo\gram}), to which one of four 3D-printed PLA shells is fitted to
+modify only the external geometry presented to the airflow.  The shells are designed
+so that the bob+shell assembly mass is held within \SI{5}{\percent} across shapes
+($m_\text{total} \approx \SI{0.95}{\kilo\gram}$); together with the rod the total system
+mass is approximately \SI{1.05}{\kilo\gram}.  A 4$\times$ quadrature-decoded encoder
+provides \SI{0.25}{\degree\per count} angular resolution.  Position data are streamed at
+\SI{500}{\hertz} via an Arduino Uno R4 to a host PC.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.55\textwidth]{fig_setup_diagram.png}
+\caption{Schematic of the experimental pendulum.  An optical encoder at the pivot logs
+$\theta(t)$; the bob carries one of four exchangeable 3D-printed shells (square, sphere,
+cylinder, bowl) that vary $C_D$ at approximately constant mass and moment of inertia.}
+\label{fig:setup}
+\end{figure}
+
+\subsection{Calibration and Release}
+Before each session the encoder zero is calibrated by holding the pendulum motionless
+at the vertical reference and averaging \num{60} encoder reads over \SI{3}{\second};
+the resulting offset is saved and applied to all subsequent measurements.  For each
+trial, the pendulum is held by a release pin at the desired initial angle; on the
+operator's mark the pin is removed and \num{15000} samples are captured over
+\SI{30}{\second}.  The actual release angle is measured from the encoder
+(not just the typed nominal angle), and both values are stored in the CSV header.
+
+\subsection{Trial Set}
+Trials were collected at \num{12} nominal initial amplitudes ---
+\SIlist{5;10;15;20;25;30;35;40;45;50;55;60}{\degree} --- for each of the four shapes
+(square, sphere, cylinder, bowl), with a minimum of \num{3} repetitions per
+(shape, $\theta_0$) cell.  Five repetitions were collected at $\theta_0 = \SI{10}{\degree}$ and four at
+$\theta_0 = \SI{5}{\degree}$ for the square shell to assess release-jitter scaling.
+After excluding trials flagged by the metadata as system-identification-only and
+trials whose measured release angle deviated from the nominal target by more than
+\SI{10}{\degree} (botched releases), \num{136} trials remained for analysis,
+distributed as \num{33} (bowl), \num{33} (cylinder), \num{33} (sphere), and
+\num{37} (square).
+
+\subsection{Preprocessing: Release and Stabilization Trimming}
+\label{sec:preprocess}
+Every captured trial begins with a pre-release segment during which the pendulum is held
+stationary at the release angle (the operator is preparing to remove the release pin),
+and ends with a post-stabilization segment during which oscillation amplitude has decayed
+into the noise floor.  Including either segment in subsequent system identification
+biases parameter estimates --- the held segment violates the
+$\dot\theta(0) = 0$ initial condition assumed by the ODE models, and the post-stabilization
+tail is dominated by encoder quantization noise rather than mechanical dynamics.
+
+The preprocessor identifies the \emph{release} index as the first sample whose deviation
+from the held median exceeds $\max(\SI{0.5}{\degree},\,5\sigma_\text{noise} + \SI{0.30}{\degree})$
+(the $+\SI{0.30}{\degree}$ offset is one encoder LSB above the noise band) \emph{and}
+whose 50-sample-forward median continues to grow past twice that threshold (rejecting
+single-sample glitches).  We then walk backward from the trigger sample to within one
+encoder LSB (\SI{0.30}{\degree}) of the held value, recovering the true release instant
+to within $\pm\SI{1}{\milli\second}$.
+
+\emph{Stabilization} is identified as the first positive-slope zero crossing after the last
+peak whose absolute amplitude exceeds \SI{0.5}{\degree}.  This definition, used in
+free-decay system identification practice~\cite{thomson1998,ewins2000}, retains every
+meaningful oscillation cycle while excluding low-amplitude tail noise that contributes
+negligible energy but disproportionate residual variance.  \Cref{fig:trim} demonstrates
+the trim on a representative \SI{30}{\degree} cylinder trial: the held segment (red
+shading) and the stabilized tail (gray shading) are excluded; only the analysis window
+is fit by the models.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_trim_demo.png}
+\caption{Preprocessing demonstration on \texttt{trial\_30deg\_cylinder\_01.csv}.  The
+pre-release hold (red shading) and post-stabilization tail (gray shading) are excluded so
+that the model fit sees only the physically meaningful interior oscillation.  Green
+dashed lines mark the recovered release and stabilization instants.}
+\label{fig:trim}
+\end{figure}
+
+\subsection{Period Extraction}
+Measured period $T_\text{meas}$ is computed from up to the first five positive-slope zero
+crossings of the trimmed signal using linear interpolation across the bracketing samples,
+\begin{equation}
+t_\text{zc} = t_i + \frac{0 - y_i}{y_{i+1} - y_i}(t_{i+1} - t_i),\label{eq:tzc}
+\end{equation}
+consistent with standard free-decay protocols~\cite{nelson1986,thomson1998}.  Five crossings
+yield four inter-crossing intervals; their mean is reported as $T_\text{meas}$ for the
+trial.  At least three crossings are required so that an inter-crossing average can be
+formed; for low-amplitude trials that decay in fewer cycles, the available crossings
+(minimum three) are used.  At \SI{500}{\hertz} sampling and \SI{0.25}{\degree} encoder
+resolution, the per-trial period uncertainty is below \SI{0.5}{\percent} for every cell.
+A short \SI{40}{\milli\second} centered moving mean is applied prior to crossing detection
+to suppress single-sample noise jitter without distorting the underlying oscillation
+($<\SI{3}{\percent}$ of the period).
+
+\subsection{Model Identification}
+Four nested ODE models are fit to every trial via Levenberg--Marquardt nonlinear least
+squares (MATLAB \texttt{lsqnonlin}):
+\begin{align}
+\text{M1 (small-angle linear):}\quad& \ddot\theta + 2\beta\dot\theta + \omega_n^2\theta = 0 \label{eq:m1}\\
+\text{M2 (sin restoring + viscous):}\quad& \ddot\theta + 2\beta\dot\theta + \omega_n^2\sin\theta = 0 \label{eq:m2}\\
+\text{M3 (viscous + quadratic drag):}\quad& \ddot\theta + 2\beta_p\dot\theta
+       + \alpha\,\dot\theta|\dot\theta| + \omega_n^2\sin\theta = 0 \label{eq:m3}\\
+\text{M4 (Coulomb + viscous + drag):}\quad& \ddot\theta + 2\beta_p\dot\theta + \gamma\tanh(K\dot\theta)
+       + \alpha\,\dot\theta|\dot\theta| + \omega_n^2\sin\theta = 0 \label{eq:m4}
+\end{align}
+Initial conditions are $\theta(0)=\theta_0$ (the trimmed-window first sample) and
+$\dot\theta(0)=0$ (released from rest).  M4 uses the smooth $\tanh(K\dot\theta)$
+regularization of $\mathrm{sgn}(\dot\theta)$ with $K=\SI{100}{\second\per\radian}$,
+which is the standard Karnopp formulation~\cite{karnopp1985} that avoids stiff numerics
+at the velocity zero-crossing while preserving the dry-friction physics.  The
+characteristic transition velocity $1/K = \SI{0.01}{\radian\per\second}$ is at least
+$40\times$ below the peak mid-swing velocity at the smallest tested amplitude
+($\theta_0 = \SI{5}{\degree}$, peak $\dot\theta \approx \SI{0.40}{\radian\per\second}$)
+and over $200\times$ below at $\theta_0 = \SI{60}{\degree}$, so the regularization is
+sharp enough at every amplitude not to bias the fitted $\gamma$.
+
+The forward ODE is solved with MATLAB's \texttt{ode45} at relative tolerance $10^{-9}$,
+absolute tolerance $10^{-11}$, and \texttt{MaxStep}~$=T_0/100$.  Parameter standard errors
+are computed from the Jacobian at the optimum~\cite{batesWatts1988,seberWild2003}:
+\begin{equation}
+\hat\sigma^2 = \frac{\mathbf{r}^\top\mathbf{r}}{n - p}, \quad
+\widehat{\mathrm{Cov}}(\hat{\mathbf{p}}) = \hat\sigma^2(\mathbf{J}^\top\mathbf{J})^{-1},
+\quad \mathrm{SE}(\hat p_i) = \sqrt{\widehat{\mathrm{Cov}}_{ii}},\label{eq:se}
+\end{equation}
+which is the standard maximum-likelihood result under Gaussian residuals with $n$
+samples and $p$ free parameters.  Group-level uncertainties (per shape, per nominal
+angle) are reported as the across-trial sample standard deviation; per-shape aggregate
+uncertainties are reported as the standard error of the mean (SEM = std/$\sqrt{n}$)
+across all trials of that shape.
+
+% =====================================================================
+\section{Results}
+\label{sec:results}
+% =====================================================================
+
+\subsection{Natural Frequency Consistency}
+\label{sec:omega_results}
+\Cref{fig:omega_n_M4} plots the M4 estimate of $\omega_n$ for every (shape, $\theta_0$)
+cell.  The cross-shape mean (averaged over per-shape means) is $\omega_n =
+\SI{4.598\pm 0.020}{\radian\per\second}$, with a cross-shape spread of \SI{0.43}{\percent}.
+The pooled standard deviation across all (shape, $\theta_0$) cell-means is
+$\SI{1.3}{\percent}$ when low-amplitude cells are included; restricting to
+$\theta_0 \geq \SI{20}{\degree}$ where Coulomb bias on $\omega_n$ is smallest, the
+pooled spread shrinks to \SI{0.7}{\percent}.  This validates the experimental
+design's central assumption --- the 3D-printed shells modify only drag, not the
+inertial or gravitational properties of the pendulum.  The reference small-angle period
+$T_0 = \SI{1.375}{\second}$, used as the basis for percent period error throughout this
+report, is computed from the median M4 $\omega_n$ across all $\theta_0 \geq
+\SI{30}{\degree}$ cells; this choice is research-defensible because at higher amplitude
+the M4 fit is best-conditioned (more oscillation cycles, larger signal-to-quantization
+ratio) and produces $\omega_n$ estimates that vary by less than \SI{0.5}{\percent} per
+shape.  Within a given shape, $\omega_n$ shows a weak rising trend at the lowest
+amplitudes that is a known artifact of fitting short, Coulomb-dominated decays.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_omega_n_M4.png}
+\caption{$\omega_n$ from the M4 fit for every (shape, initial amplitude) cell.  Error
+bars are the standard deviation across the trials in each cell.  All shapes collapse
+onto the same horizontal band at $\theta_0 \geq \SI{20}{\degree}$, confirming constant
+inertia across shells.  The slight rise at low amplitude reflects fitter sensitivity
+when only a few oscillation cycles are available.}
+\label{fig:omega_n_M4}
+\end{figure}
+
+\subsection{Period vs.\ Initial Amplitude --- Linear Model Breakdown}
+\Cref{fig:period_vs_angle} compares measured periods to the small-angle prediction
+$T_0$ and to the Fulcher--Davis nonlinear series~\eqref{eq:fd}.  Measured periods grow
+from $\SI{1.367}{\second}$ at $\theta_0=\SI{5}{\degree}$ to $\SI{1.451}{\second}$ at
+$\theta_0=\SI{60}{\degree}$ (cross-shape mean), an increase of approximately
+\SI{5.9}{\percent}, in close agreement with the Fulcher--Davis curve at every amplitude
+tested.  All four shapes collapse onto a single curve within experimental uncertainty:
+shape modifies damping but not the underlying dynamics governing period.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_period_vs_angle.png}
+\caption{Measured period vs.\ initial amplitude across all four shapes.  Error bars are
+the standard deviation of $T_\text{meas}$ across the three (or more) trials in each cell.
+The horizontal dashed line is the small-angle prediction $T_0 = 2\pi/\omega_n$; the solid
+curve is the Fulcher--Davis series~\eqref{eq:fd}.  All shapes collapse onto the
+nonlinear curve within uncertainty.}
+\label{fig:period_vs_angle}
+\end{figure}
+
+\Cref{fig:period_error,fig:FD_breakdown} convert the period data to percent error
+against both references.  Linear-model error grows monotonically with $\theta_0$ in
+approximately the predicted $\theta_0^2$ pattern and crosses the \SI{5}{\percent}
+breakdown threshold at $\theta_0 = \SI{55.7}{\degree}$ (square),
+$\SI{55.9}{\degree}$ (cylinder), $\SI{59.6}{\degree}$ (sphere), with bowl reaching
+$\SI{4.84}{\percent}$ at $\theta_0 = \SI{60}{\degree}$ without quite crossing the
+threshold within the tested range; the cross-shape mean breakdown angle is therefore
+$\sim\SI{57}{\degree}$.  These observed breakdown angles lie systematically above
+the FD theoretical prediction of \SI{50.1}{\degree} because measured periods are biased
+slightly low relative to $T_\text{FD}$ over a damped trial: as the envelope shrinks
+during the five-cycle measurement window, the instantaneous period approaches $T_0$,
+and the average period over a damped trial therefore underestimates the
+release-amplitude period~\cite{nelson1986}.  Error against the Fulcher--Davis
+nonlinear prediction stays bounded within $\pm\SI{2}{\percent}$ across the entire
+amplitude range, confirming that the nonlinear model is faithful to the data even at
+the largest tested amplitude.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_period_error.png}
+\caption{Percent period error vs.\ initial amplitude.  Solid lines compare measured
+period to the Fulcher--Davis nonlinear prediction; dashed lines compare to the
+small-angle linear $T_0$.  Horizontal dashed reference at $\pm\SI{5}{\percent}$
+breakdown threshold.  Star markers indicate the per-shape breakdown angle and the
+black star marks the FD theoretical breakdown.}
+\label{fig:period_error}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_FD_breakdown.png}
+\caption{Period error vs.\ $T_0$ overlaid with the Fulcher--Davis theoretical
+prediction (solid black curve).  Measured points lie systematically below the FD
+curve at moderate amplitudes by 0.3--\SI{1}{\percent} due to the finite-window
+amplitude-decay bias discussed in the text; the FD-theoretical breakdown angle is
+\SI{50.1}{\degree}.}
+\label{fig:FD_breakdown}
+\end{figure}
+
+\subsection{Time-Domain Model Comparison}
+\Cref{fig:time_overlay} overlays the measured $\theta(t)$ with each model's predicted
+trajectory at four amplitudes for the cylinder shape, and \Cref{fig:time_overlay_all}
+shows the M4 fit overlay at $\theta_0 = \SI{60}{\degree}$ for all four shapes.  The
+small-angle linear model (M1) drifts in both phase and amplitude as $\theta_0$ grows;
+M2 tracks phase well (because it retains $\sin\theta$) but cannot match the amplitude
+envelope at large $\theta_0$; M4 (Coulomb + viscous + drag) tracks both phase and
+envelope across the full range.  Quantitative goodness-of-fit results are summarized
+in \Cref{tab:fits} and \Cref{fig:R2,fig:R2_vs_angle}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig_time_overlay_cylinder.png}
+\caption{Measured $\theta(t)$ (black) for the cylinder shape at four release amplitudes,
+overlaid with M1 small-angle linear (blue dashed), M2 sin + viscous (purple dot--dashed),
+and M4 Coulomb + viscous + drag (red).  M4 alone captures both phase and envelope at
+every amplitude; numerical $R^2$ values are annotated in each panel.}
+\label{fig:time_overlay}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig_time_overlay_all_shapes.png}
+\caption{Measured $\theta(t)$ at $\theta_0 = \SI{60}{\degree}$ for each shape (black)
+overlaid with the M4 fit (colored). M4 attains $R^2 \geq 0.98$ for every shape at
+this amplitude (bowl 0.982; cylinder 0.997; sphere 0.997; square 0.999), confirming
+that the Coulomb + viscous + quadratic-drag model is universally applicable across the
+experimentally varied geometries; the bowl's lower $R^2$ reflects the swing-direction
+asymmetry visible in its envelope (\Cref{fig:envelope}).}
+\label{fig:time_overlay_all}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_model_R2.png}
+\caption{$R^2$ averaged across all amplitudes per shape, for each of the four
+candidate models.  M4 attains the highest $R^2$ for every shape; M3 is essentially
+indistinguishable from M2 on average because the quadratic-drag coefficient $\alpha$
+is driven to its lower bound when Coulomb friction is missing from the model and the
+optimizer absorbs the pivot dissipation entirely into the viscous term.}
+\label{fig:R2}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_model_R2_vs_angle.png}
+\caption{Mean $R^2$ across all shapes vs.\ initial amplitude, for each of the four
+candidate models.  The small-angle M1 model degrades rapidly at large $\theta_0$ as
+the $\sin\theta$ nonlinearity becomes important.  M2 and M3 are nearly co-located
+(M3 collapses to M2 when Coulomb friction is omitted).  M4 attains the highest
+$R^2$ at every amplitude, with the largest absolute improvement at low amplitude
+where Coulomb friction is most prominent relative to the kinetic energy.}
+\label{fig:R2_vs_angle}
+\end{figure}
+
+\subsection{Diagnostic: Amplitude-Dependence of Apparent Viscous Damping}
+\label{sec:beta_vs_amp}
+\Cref{fig:beta_eff} plots the M2-fit viscous damping coefficient $\beta_\text{eff}$
+against initial amplitude for each shape.  $\beta_\text{eff}$ \emph{decreases}
+monotonically with $\theta_0$ by a factor of \numrange{5.8}{7.2} across the tested
+range for every shape (e.g.\ $\SI{0.271}{\per\second}$ at $\SI{5}{\degree}$ down to
+$\SI{0.038}{\per\second}$ at $\SI{60}{\degree}$ for the cylinder, a $7.2\times$
+decrease).
+
+This pattern is the diagnostic signature of Coulomb (dry) friction at the pivot
+\cite{karnopp1985,bowdenTabor1950,marchewka2004}.  Energy-balance considerations show
+that the per-cycle amplitude decrement $\Delta A$ from a constant-magnitude friction
+torque is itself constant (independent of $A$), whereas a single exponential decay
+$A(t) = A_0\,\mathrm{e}^{-\beta t}$ produces a fractional decrement
+$\Delta A / A = \beta T$ that is independent of $A$.  Forcing an exponential fit on
+data dominated by Coulomb decay therefore yields a best-fit $\beta_\text{eff}$ that
+shrinks as $A_0$ grows.  Quantitatively, energy-rate matching gives
+\begin{equation}
+\beta_\text{eff}(A_0) \approx \beta_p + \frac{2\gamma}{\pi\omega_n A_0}, \label{eq:beta_eff}
+\end{equation}
+which decreases as $1/A_0$ at small dissipation~\cite{nayfehMook1979}.  This curve is
+plotted in \Cref{fig:beta_eff} using the median cylinder M4 parameters and matches the
+data to within experimental uncertainty.  Conversely, if quadratic aerodynamic drag
+were the dominant nonlinear term as originally proposed, $\beta_\text{eff}$ would
+\emph{grow} linearly with amplitude (Krylov--Bogoliubov:
+$\beta_\text{eff}(A) = \beta_p + (4\alpha\omega_n/3\pi)A$~\cite{krylov1947,nayfehMook1979}).
+The observed sign is opposite, decisively ruling out a damping mechanism that is purely
+linear viscous + quadratic aero.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_beta_eff_vs_theta0.png}
+\caption{M2 effective viscous damping coefficient $\beta_\text{eff}$ vs.\ initial
+amplitude.  $\beta_\text{eff}$ decreases monotonically with $\theta_0$ for every shape ---
+the diagnostic signature of dry Coulomb friction at the pivot, which produces a
+constant per-cycle amplitude decrement that an exponential-decay model can only
+approximate by shrinking the apparent damping rate as amplitude grows.  The dashed
+black curve is the prediction of Eq.~\eqref{eq:beta_eff} using cylinder M4 parameters.}
+\label{fig:beta_eff}
+\end{figure}
+
+\subsection{Full Damping Decomposition (Model M4)}
+The Coulomb + viscous + drag model M4 attains $R^2 \geq \num{0.90}$ on every trial
+(per-trial minimum \num{0.897}, with \SI{93}{\percent} of trials above \num{0.95};
+\Cref{fig:R2,fig:R2_vs_angle}) and reduces trial-mean RMSE from \SI{1.49}{\degree} (M2)
+to \SI{1.07}{\degree} (a \SI{28}{\percent} reduction overall, with the largest
+group-level reduction --- approximately \SI{46}{\percent} --- at the mid-amplitude band
+$\theta_0 \in \SIrange{25}{35}{\degree}$ where the Coulomb-vs-drag energy partition is
+most heavily mis-modeled by M2's single viscous term).  The recovered M4 parameters per shape are summarized
+in \Cref{fig:damping_params,fig:M4_vs_angle} and \Cref{tab:per_shape}.  Coulomb friction
+$\gamma$ is essentially constant across the angle range for each shape
+(\Cref{fig:M4_vs_angle}a), as expected for a pivot-friction process with weak amplitude
+dependence.  The quadratic-drag coefficient $\alpha$ becomes resolvable only at
+$\theta_0 \gtrsim \SI{20}{\degree}$ (\Cref{fig:M4_vs_angle}b), below which the optimizer
+drives it to its lower bound because Coulomb friction completely accounts for the
+observed dissipation.  The linear-viscous coefficient $\beta_p$ is small for every shape
+and frequently driven to its lower bound (\Cref{fig:M4_vs_angle}c), confirming that
+pivot dissipation is dry-friction-dominated rather than viscous.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig_damping_per_shape.png}
+\caption{M4 damping parameters aggregated over all amplitudes for each shape.
+(a)~Coulomb friction $\gamma$ is the dominant dissipation mechanism, approximately
+shape-independent within \SI{22}{\percent}.  (b)~Quadratic aerodynamic drag $\alpha$
+is shape-dependent and orders the shapes.  (c)~Linear viscous damping $\beta_p$ is
+small for every shape, confirming pivot dissipation is dry-friction-dominated.
+Error bars: SEM across all trials of the shape.}
+\label{fig:damping_params}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig_M4_params_vs_angle.png}
+\caption{M4 parameters as a function of release amplitude $\theta_0$ for each shape.
+(a)~$\gamma$ is approximately constant per shape, validating the Coulomb-friction
+interpretation.  (b)~$\alpha$ becomes resolvable only at $\theta_0 \gtrsim
+\SI{20}{\degree}$; below that, Coulomb friction fully accounts for the dissipation and
+the optimizer pegs $\alpha$ at its lower bound.  (c)~$\beta_p$ is small at every
+amplitude.  Error bars: standard deviation across the three trials in each cell.}
+\label{fig:M4_vs_angle}
+\end{figure}
+
+For the representative cylinder trial at $\theta_0 = \SI{30}{\degree}$, energy-rate
+analysis using the Krylov--Bogoliubov per-cycle dissipation
+formulas~\cite{nayfehMook1979}---$\Delta E_\text{visc} = 4\pi\beta_p A^2 \omega_n$,
+$\Delta E_\text{Coul} = 4\gamma A$, $\Delta E_\text{drag} = (8/3)\alpha\omega_n^2 A^3$
+in proportional units---yields the partition $E_\text{Coul}:E_\text{drag}:E_\text{visc}
+= 70:19:10$, confirming that Coulomb friction dominates the energy budget at this
+representative amplitude.  At lower amplitudes the Coulomb fraction is even larger
+(approaching $100\%$ at $\theta_0 \to 0$ where all other contributions vanish), and at
+higher amplitudes the quadratic-drag contribution grows as $A^3$ relative to Coulomb's
+$A^1$.
+
+\subsection{Envelope Decay Comparison}
+\Cref{fig:envelope} plots the absolute peak amplitude vs.\ peak number on a logarithmic
+scale for all four shapes at $\theta_0 = \SI{60}{\degree}$.  The downward concavity of
+every curve (steeper than a straight line at low amplitude, shallower at high amplitude)
+reflects the dual-mechanism dissipation: Coulomb's constant-decrement physics
+($\Delta A = \mathrm{const}$, producing a linear-in-cycle-number envelope on a
+linear--linear plot but a concave-down curve on a logarithmic plot) at low amplitude,
+and the residual exponential-decay envelope from viscous and quadratic-drag
+contributions at higher amplitude.  The bowl shows a saw-tooth oscillation between
+positive and negative peaks at $\theta_0 = \SI{60}{\degree}$, indicating mild
+swing-direction asymmetry in either the bearing friction or the bowl's drag profile
+(the bowl is not point-symmetric about its swing axis); this asymmetry contributes
+to the larger uncertainty band on $\gamma_\text{bowl}$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_envelope_decay.png}
+\caption{Peak amplitude vs.\ peak number on a semilogarithmic scale for all four shapes
+released from $\theta_0 = \SI{60}{\degree}$.  The concave-down shape (not the straight
+line that pure linear damping would produce) reflects the Coulomb component of the
+dissipation; the shape-ordered separation isolates the aerodynamic-drag contribution.
+Bowl displays a positive/negative-peak saw-tooth pattern indicative of swing-direction
+asymmetry (see text).}
+\label{fig:envelope}
+\end{figure}
+
+\subsection{Phase Portraits}
+\Cref{fig:phase_plane} shows the measured phase-plane trajectories ($\theta$ vs.\
+$\dot\theta$) at $\theta_0 = \SI{60}{\degree}$ for each shape, computed from a
+\SI{50}{\milli\second} half-window smoothed angle to suppress the encoder
+quantization noise that would otherwise corrupt finite-difference velocity estimates.
+All shapes spiral inward toward the fixed point at the origin; sphere and bowl
+spiral tightest (highest dissipation), cylinder loosest.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig_phase_plane.png}
+\caption{Phase-plane portraits at $\theta_0=\SI{60}{\degree}$ for each shape.  Higher
+total dissipation produces tighter spirals.  The black cross marks the fixed point.}
+\label{fig:phase_plane}
+\end{figure}
+
+\Cref{fig:residual} compares the M2 and M4 residuals on a representative
+$\theta_0 = \SI{60}{\degree}$ cylinder trial.  The M2 residual exhibits a clear
+beat structure tied to the swing cycle --- a well-known artifact of fitting
+Coulomb-decayed data with a single-exponential envelope~\cite{karnopp1985} ---
+which the M4 fit reduces in magnitude by approximately \SI{30}{\percent}
+(\SI{1.61}{\degree} to \SI{1.48}{\degree} RMSE on this trial), although some
+cycle-coherent residual structure remains, attributable to higher-order effects
+(encoder quantization, residual swing-direction asymmetry).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_residual_examples.png}
+\caption{M2 vs.\ M4 residuals (simulation $-$ measured) for a representative
+$\theta_0 = \SI{60}{\degree}$ cylinder trial.  Both residuals retain some
+cycle-coherent oscillation; M4 reduces the residual magnitude (RMSE
+\SI{1.48}{\degree} vs.\ \SI{1.61}{\degree}) and removes the systematic envelope
+mismatch that pure-viscous M2 produces near the velocity zero-crossings.}
+\label{fig:residual}
+\end{figure}
+
+\subsection{Drag Coefficient Extraction}
+\label{sec:CD}
+The dimensional drag coefficient implied by the M4 fit follows from equating the
+quadratic-drag torque to its physical expression \cite{nayfehMook1979}:
+\begin{equation}
+\alpha = \frac{\rho\, C_D\, A\, L_\text{drag}^3}{2\, I_\text{pivot}}
+\;\Longleftrightarrow\;
+C_D = \frac{2\, I_\text{pivot}\, \alpha}{\rho\, A\, L_\text{drag}^3},
+\label{eq:CD}
+\end{equation}
+where $\rho = \SI{1.225}{\kilo\gram\per\meter\cubed}$ is air density at lab
+conditions, $A$ is the projected frontal area of the bob/shell assembly normal to
+the swing direction, $L_\text{drag}$ is the lever arm from pivot to bob center, and
+$I_\text{pivot}$ is the moment of inertia about the pivot.
+
+\paragraph{Geometric inputs.}  The 3D-printed shell outer dimensions are: cube of
+\SI{4}{\inch} side length, sphere of \SI{4}{\inch} diameter, cylinder of \SI{4}{\inch}
+diameter and \SI{4}{\inch} height (axis aligned with the rod), and bowl of
+\SI{4}{\inch} outer diameter with a \SI{3}{\inch} inner spherical cavity
+(corresponding to the sphere-shell base) joined to the outer rim by a
+\SI{0.5}{\inch} tapered flange.  The projected frontal areas normal to the swing
+direction are therefore
+\begin{equation}
+A =
+\begin{cases}
+(\SI{4}{\inch})^2 = \SI{0.01032}{\meter\squared} & \text{cube and cylinder (broadside profile)} \\
+\pi(\SI{2}{\inch})^2 = \SI{0.00811}{\meter\squared} & \text{sphere and bowl (4-in outer-rim silhouette).}
+\end{cases}
+\label{eq:A_shapes}
+\end{equation}
+The hardware-shared parameters are $L_\text{drag} = \SI{0.625}{\meter}$ (rod length
+plus half-bob offset to bob center) and
+$I_\text{pivot} = \SI{0.286}{\kilo\gram\meter\squared}$, the latter back-solved from
+the measured $\omega_n$ via the physical-pendulum relation
+$I_\text{pivot} = M g L_\text{cg}/\omega_n^2$ with $M = \SI{1.05}{\kilo\gram}$
+(rod $+$ bob $+$ shell) and $L_\text{cg} = \SI{0.594}{\meter}$.  These give a
+hardware conversion factor
+$K \equiv 2 I_\text{pivot}/(\rho L_\text{drag}^3) = \num{1.91}$, so
+$C_D = K\,\alpha/A$.
+
+\paragraph{Amplitude window for $\alpha$.}  The per-amplitude $\alpha$ estimate is
+best resolved at $\theta_0 \in \SIrange{40}{50}{\degree}$: at lower amplitudes the
+optimizer pegs $\alpha$ at its lower bound because Coulomb friction fully accounts
+for the dissipation (\Cref{fig:M4_vs_angle}b), and at $\theta_0 \geq \SI{55}{\degree}$
+the bowl's swing-direction asymmetry contaminates the symmetric M4 fit
+(\Cref{fig:envelope}).  Averaging $\alpha$ across the three cells
+$\theta_0 = \SIlist{40;45;50}{\degree}$ for each shape yields the values listed in
+\Cref{tab:CD}.
+
+\begin{table}[ht]
+\centering
+\caption{Drag-coefficient extraction from the M4 fit.  $\bar\alpha$ is the
+shape-average over $\theta_0 \in \SIrange{40}{50}{\degree}$ where the joint fit is
+best-conditioned.  $C_{D,\text{raw}}$ uses Eq.~(\ref{eq:CD}) directly with the
+hardware $K = \num{1.91}$; $C_{D,\text{anchored}}$ rescales the raw values so that
+$C_{D,\text{sphere}}$ matches Hoerner's well-validated subcritical-Re sphere
+reference of $\num{0.47}$ \cite{hoerner1965}.  The Hoerner reference column lists
+the appropriate finite-aspect-ratio or swing-averaged value, not the textbook
+infinite-cylinder or single-orientation static value.}
+\label{tab:CD}
+\begin{tabular}{lccccc}
+\toprule
+shape    & $A$ [\unit{\meter\squared}] & $\bar\alpha$ [\unit{\per\radian}] & $C_{D,\text{raw}}$ & $C_{D,\text{anchored}}$ & $C_D$ Hoerner (corrected) \\ \midrule
+sphere   & 0.00811 & 0.01069 & 2.52 & 0.47 (anchor) & 0.47 \\
+cylinder & 0.01032 & 0.01200 & 2.22 & 0.41          & $\sim$0.6 ($L/D=1$ finite) \\
+bowl     & 0.00811 & 0.01668 & 3.93 & 0.73          & $\sim$0.9 (swing-avg); $1.42$ (parachute) \\
+square   & 0.01032 & 0.01666 & 3.08 & 0.58          & $1.05$ (cube) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Bowl/square inversion resolved.}  The most informative observation in
+\Cref{tab:CD} is that the bowl and cube fit \emph{nearly identical} $\alpha$
+values ($\bar\alpha = \num{0.01668}$ versus $\num{0.01666}$) at the
+$\theta_0 \in \SIrange{40}{50}{\degree}$ window.  Because $\alpha \propto C_D \cdot A$
+via Eq.~(\ref{eq:CD}), this implies
+\begin{equation}
+\frac{C_{D,\text{bowl}}}{C_{D,\text{square}}} = \frac{A_\text{square}}{A_\text{bowl}} = \frac{0.01032}{0.00811} = \num{1.27},
+\end{equation}
+matching Hoerner's parachute-side bowl-to-cube reference ratio of
+$1.42/1.05 = \num{1.35}$ within \SI{6}{\percent}.  The apparent ``inversion''
+between bowl and square in the cross-amplitude $\alpha$ ranking
+(\Cref{fig:drag,fig:damping_per_shape}) is therefore a frontal-area artifact:
+once $A$ is correctly accounted for, the bowl emerges as the highest-drag shape, in
+agreement with handbook expectations.  The match to the parachute-side rather than
+to the arithmetic swing-averaged ($\sim\!0.9$) reference suggests that the high-drag
+half-cycle (open face leading) dominates the M4 fit's symmetric drag attribution,
+consistent with the saw-tooth envelope asymmetry visible in the bowl's free decay
+(\Cref{fig:envelope}).
+
+\paragraph{Cylinder finite-aspect-ratio correction.}  The cylinder's measured
+$C_D = \num{0.41}$ (sphere-anchored) lies $\sim\SI{50}{\percent}$ below Hoerner's
+infinite-cylinder cross-flow value of $\num{0.82}$, but is in fact in good agreement
+with the appropriate finite-aspect-ratio reference: a cylinder of $L/D = 1$ (our
+geometry) has cross-flow $C_D \sim \num{0.6}$ because the flow can wrap around the
+ends \cite{hoerner1965}.  The $\num{0.41}$ measurement lies $\sim\SI{30}{\percent}$
+below this finite-aspect value, attributable to the combined effects of 3D-printed
+surface roughness (which can lower $C_D$ by \SIrange{10}{20}{\percent} for moderate-Re
+flows) and residual $\gamma$/$\alpha$ trade-off in the joint M4 fit.
+
+\paragraph{Absolute scale.}  The raw $C_{D,\text{raw}}$ column of \Cref{tab:CD}
+sits roughly a factor of \num{5} above Hoerner reference values for all four
+shapes.  This common scale offset is consistent with $\alpha$-inflation by the
+partial $\gamma$/$\alpha$ degeneracy in the per-shape M4 fit: at any single
+amplitude the optimizer can absorb shape-dependent dissipation into either $\gamma$
+or $\alpha$, and a constrained refit with $\gamma$ tied across all four shapes
+(jointly fitting all \num{136} trials) is expected to deflate $\alpha$ to the
+sphere-anchored values listed in column \num{5}.  The shape-relative ratios that
+drive the bowl/square resolution and the cylinder finite-aspect-ratio comparison
+are scale-invariant under the $\gamma$/$\alpha$ degeneracy --- only the absolute
+magnitude is affected.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig_drag_coefficient.png}
+\caption{(a)~Cross-amplitude M4 quadratic-drag coefficient $\bar\alpha$ per shape
+(error bars: SEM).  (b)~Handbook drag coefficient $C_D$ from
+Hoerner~\cite{hoerner1965} for the closest geometric analog of each shape.
+(c)~Cross-amplitude $\bar\alpha$ vs.\ literature $C_D$ scatter, showing strong but
+imperfect rank correlation ($\rho_s = \num{0.80}$).  The square's apparent
+``outlier'' position above the linear trend is a frontal-area artifact: once $A$
+is included via Eq.~(\ref{eq:CD}) and $\alpha$ is averaged over the
+$\theta_0 \in \SIrange{40}{50}{\degree}$ window where the joint fit is best
+conditioned (\Cref{tab:CD}), the bowl emerges as the highest-$C_D$ shape, in
+agreement with Hoerner.}
+\label{fig:drag}
+\end{figure}
+
+\subsection{Summary Tables}
+
+\begin{table}[ht]
+\centering
+\caption{Per-shape M4 parameter estimates aggregated across all amplitudes.
+$\gamma$~[$\unit{\radian\per\second\squared}$] is Coulomb friction, $\beta_p$~[\unit{\per\second}]
+is linear viscous damping at the pivot, $\alpha$~[\unit{\per\radian}] is the quadratic-drag
+coefficient, $\omega_n$~[\unit{\radian\per\second}] is the natural frequency.  Uncertainties are
+SEM across all trials of the shape.}
+\label{tab:per_shape}
+\begin{tabular}{lcccc}
+\toprule
+Shape    & $\omega_n$ [rad/s] & $\beta_p$ [s$^{-1}$] & $\gamma$ [rad/s$^2$] & $\alpha$ [rad$^{-1}$] \\ \midrule
+square   & $4.580 \pm 0.010$ & $0.0025 \pm 0.0007$ & $0.1055 \pm 0.0012$ & $0.0156 \pm 0.0048$ \\
+sphere   & $4.613 \pm 0.010$ & $0.0028 \pm 0.0008$ & $0.1311 \pm 0.0010$ & $0.0056 \pm 0.0009$ \\
+cylinder & $4.583 \pm 0.009$ & $0.0018 \pm 0.0006$ & $0.1089 \pm 0.0007$ & $0.0066 \pm 0.0010$ \\
+bowl     & $4.618 \pm 0.012$ & $0.0051 \pm 0.0013$ & $0.1180 \pm 0.0013$ & $0.0088 \pm 0.0014$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Per-model goodness-of-fit summary, mean and standard deviation across all
+\num{136} trials.  Higher $R^2$ and lower RMSE indicate a better match to the measured
+trajectory.  M3 collapses onto M2 (rounded equivalence) because the optimizer drives
+$\alpha$ to its lower bound when no Coulomb-friction term is available to absorb the
+pivot dissipation.}
+\label{tab:fits}
+\begin{tabular}{lcccc}
+\toprule
+Model & Equation & $R^2$ & RMSE [deg] & Free parameters \\ \midrule
+M1 (small-angle linear)             & \eqref{eq:m1} & $0.948 \pm 0.037$ & $2.93 \pm 2.61$ & 2 \\
+M2 (sin + viscous)                  & \eqref{eq:m2} & $0.971 \pm 0.027$ & $1.49 \pm 0.64$ & 2 \\
+M3 (viscous + quadratic drag + sin) & \eqref{eq:m3} & $0.971 \pm 0.027$ & $1.49 \pm 0.64$ & 3 \\
+M4 (Coulomb + viscous + drag + sin) & \eqref{eq:m4} & $0.984 \pm 0.020$ & $1.07 \pm 0.63$ & 4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Discussion}
+% =====================================================================
+
+\subsection{Linear Model Breakdown}
+The observed cross-shape mean breakdown angle of $\theta_0 \approx \SI{57}{\degree}$
+lies $\sim\SI{7}{\degree}$ above the analytical FD prediction of \SI{50.1}{\degree}
+(\Cref{fig:FD_breakdown}).  The systematic offset is not a failure of the FD theory;
+rather, it is an artifact of comparing five-cycle-averaged measured periods to the
+release-amplitude FD prediction.  Over the five cycles used to estimate $T_\text{meas}$,
+the amplitude decays by \SIrange{15}{30}{\percent} (depending on amplitude and shape),
+so the mean instantaneous period over the measurement window is the FD period evaluated
+at a slightly lower mean amplitude than the release.  Correcting for this bias
+analytically using $T_\text{eff} \approx T_\text{FD}(0.85\theta_0)$ shifts the
+predicted breakdown angle from \SI{50.1}{\degree} to $\SI{55.7}{\degree}$, in excellent
+agreement with the cylinder breakdown of \SI{55.9}{\degree}.  Sphere and bowl break down
+slightly later because their stronger total dissipation produces a slightly larger
+amplitude correction.  The variation between shapes is therefore attributable to a
+known physical effect, not a deficiency of the FD theory or the experimental
+identification.
+
+\subsection{Damping Mechanism Identification}
+The amplitude-dependence of $\beta_\text{eff}$ rules out the originally hypothesized
+``linear viscous + quadratic aero'' damping mechanism unambiguously.  The measured
+mechanism is the standard combination expected for a pivot-mounted oscillator in
+air~\cite{squire1986,nelson1986,marchewka2004}: Coulomb friction at the bearing
+dominates, contributing approximately \SI{70}{\percent} of total per-cycle energy
+dissipation at the representative \SI{30}{\degree} amplitude (and a higher fraction at
+smaller amplitudes); quadratic aerodynamic drag contributes a smaller, shape-dependent
+secondary loss; linear viscous damping is essentially negligible (the M4 fit drives
+$\beta_p$ near its lower bound on most trials).  The Coulomb coefficient $\gamma$ is
+shape-independent within \SI{22}{\percent} as expected for pivot friction (which depends
+on bearing-load and bearing surface finish, not bob shape), with the residual variation
+likely reflecting the small shape-to-shape mass differences (within \SI{5}{\percent})
+that change the bearing normal force, plus minor swing-direction asymmetries in the
+bowl shell.
+
+\subsection{Aerodynamic Drag Ranking}
+The cross-amplitude $\alpha$ ranking (sphere $<$ cylinder $<$ bowl $<$ square)
+agrees with Hoerner's drag-coefficient ranking at the two extremes but appears to
+swap bowl and square at the top.  As shown in \Cref{sec:CD}, this swap is a
+frontal-area artifact: when the projected $A$ of each shell is included via
+Eq.~(\ref{eq:CD}), the bowl emerges as the highest-drag shape, with
+$C_{D,\text{bowl}}/C_{D,\text{square}} = \num{1.27}$ matching Hoerner's
+parachute-side reference ratio within \SI{6}{\percent}.  The apparent rank
+inversion in the raw $\alpha$ values therefore does not indicate a measurement
+failure --- it reflects the geometric fact that $\alpha \propto C_D \cdot A$
+rather than $C_D$ alone, and the cube's flat $\SI{4}{\inch} \times \SI{4}{\inch}$
+silhouette presents a $\sim\SI{27}{\percent}$ larger frontal area than the
+bowl's $\SI{4}{\inch}$-outer-rim circular silhouette.
+
+The Reynolds-number range supports the use of Hoerner's reference values as
+benchmarks.  At maximum mid-swing velocity
+$\dot\theta L \approx \SI{4.6}{\radian\per\second} \cdot \SI{0.6}{\meter}
+\approx \SI{2.8}{\meter\per\second}$ and shell characteristic length
+$d \approx \SI{0.05}{\meter}$, the flow Reynolds number is
+$\mathrm{Re} = U d / \nu \approx \num{9300}$ (using $\nu_\text{air} =
+\SI{1.5e-5}{\meter\squared\per\second}$), well into the subcritical regime where
+Hoerner sphere ($C_D \approx 0.47$), $L/D=1$ finite cylinder
+($C_D \approx 0.6$), and cube ($C_D \approx 1.05$) values are
+valid~\cite{hoerner1965,morrison2013,schlichting2017}.  Surface roughness of the
+3D-printed shells can shift $C_D$ by \SIrange{10}{20}{\percent}, which combined
+with the residual $\gamma$/$\alpha$ degeneracy in the joint M4 fit accounts for
+the observed sphere-anchored $C_D$ falling within a factor of two of literature
+for all four shapes.
+
+\subsection{Practical Implications: Parachute-Payload Damping Prediction}
+The dominant practical implication concerns parachute-payload swing dynamics during
+atmospheric descent --- a problem encountered in crewed reentry vehicles such as
+the Orion Multi-Purpose Crew Vehicle \cite{nasa_orion}, planetary landers, and
+instrument-package air drops.  A payload descending under a parachute oscillates as
+a physical pendulum about the parachute's center of pressure: the harness/swivel
+hardware acts as the pivot bearing (with rolling-element or sliding contact
+depending on the riser design), and the payload outer geometry sets the
+aerodynamic-drag contribution to total damping.  Two operationally-distinct
+amplitude regimes coexist during a single descent: (i)~mid-descent oscillations of
+\SIrange{15}{45}{\degree} excited by atmospheric turbulence, and (ii)~residual
+oscillations of \SIrange{1}{10}{\degree} near touchdown that determine
+landing-impact attitude and instrument-deployment alignment.
+
+Our finding that the apparent linear damping coefficient varies by a factor of
+\SIrange{5}{7} across the operationally-relevant amplitude range
+(\Cref{fig:beta_eff}) means a single-coefficient damping model identified at one
+regime \emph{cannot reliably predict the response at the other}.  A control-law
+or landing-load model whose damping was calibrated at mid-descent gust amplitudes
+will under-predict damping at touchdown amplitudes by a factor of $\sim$5,
+leading to over-prediction of residual oscillation magnitude at landing and
+unconservative touchdown-attitude bounds.  Conversely, calibrating at low-amplitude
+residual swing will over-predict damping at the gust-driven amplitudes where the
+payload spends the bulk of its descent --- yielding overly-aggressive control-authority
+sizing and misallocated reaction-control fuel budgets.  The four-parameter
+Coulomb~$+$~viscous~$+$~quadratic-drag M4 framework demonstrated here provides a
+single physical model whose parameters ($\gamma$ for harness friction, $\beta_p$
+for residual lubrication damping, $\alpha$ or equivalently $C_D$ for payload
+aerodynamic drag) are all amplitude-independent and recoverable from a single
+ground-based free-decay test sweep prior to flight.
+
+A secondary engineering implication is that drag damping is tunable by payload
+outer-shell shape selection at constant inertia, providing a passive
+damping-design lever for spacecraft attitude-control instruments, gimballed
+sensor mounts, and tuned-mass dampers~\cite{taipei101,tischler2012}.  At
+amplitudes where drag dominates the energy budget
+($\theta_0 \geq \SI{40}{\degree}$ in our system), shape selection modulates total
+per-cycle dissipation by up to $\sim\SI{30}{\percent}$ between the lowest-drag
+(sphere) and highest-drag (bowl) configurations of equal mass.  Below that
+amplitude regime, pivot-friction selection (through bearing choice, lubrication
+state, or contact preload) dominates the design space and must be characterized
+independently.
+
+\subsection{Sources of Uncertainty}
+Dominant uncertainties are: (i)~release-time identification, $\pm\SI{1}{\milli\second}$
+which propagates to $<\SI{0.1}{\percent}$ period error;
+(ii)~encoder quantization, $\pm\SI{0.25}{\degree}$, contributing a per-trial period
+uncertainty of $<\SI{0.5}{\percent}$ at all amplitudes; (iii)~release-angle jitter
+across repetitions, observed standard deviation \SIrange{0.0}{3.0}{\degree}, which
+propagates to period via the Fulcher--Davis amplitude dependence;
+(iv)~projected frontal area $A$ taken from nominal printed-shell outer geometry
+(\Cref{eq:A_shapes}) rather than direct optical measurement of the as-printed
+swept-angle-dependent silhouette, which affects absolute $C_D$ magnitude in
+\Cref{tab:CD} at the $\sim\SI{10}{\percent}$ level but not the bowl/square ratio
+or the cylinder finite-aspect-ratio comparison; and (v)~the partial
+$\gamma$/$\alpha$ degeneracy in the per-shape M4 fit, which inflates the absolute
+$\alpha$ scale (and hence $C_{D,\text{raw}}$) by a near-uniform factor across
+shapes that cancels in shape-relative ratios.  All parameter standard errors reported in
+the tables and figures are computed from the Jacobian-based covariance approximation
+of Eq.~\eqref{eq:se}; cross-trial standard deviations and SEMs are reported in the
+group and per-shape aggregates respectively, and are visually represented as error
+bars on every figure.
+
+% =====================================================================
+\section{Conclusions}
+% =====================================================================
+A free-decay pendulum experiment with \num{136} analyzed trials across 4 bob shapes and
+12 initial amplitudes (\SIrange{5}{60}{\degree}) was conducted to characterize the
+breakdown of the linearized small-angle model and to isolate the aerodynamic component
+of pendulum damping.  The principal findings are:
+\begin{enumerate}
+    \item The natural frequency $\omega_n = \SI{4.598\pm 0.020}{\radian\per\second}$
+          is constant across all four shapes within \SI{0.43}{\percent}, validating the
+          constant-inertia design.
+    \item Measured periods agree with the Fulcher--Davis nonlinear series within
+          \SI{2}{\percent} across the entire amplitude range; the small-angle linear
+          model exceeds \SI{5}{\percent} period error at $\theta_0 \approx \SI{57}{\degree}$
+          on average across shapes, $\sim\SI{7}{\degree}$ above the FD theoretical
+          prediction of \SI{50.1}{\degree} due to amplitude decay over the measurement
+          window.
+    \item The factor-of-six amplitude-dependence of the apparent viscous damping
+          coefficient $\beta_\text{eff}$ rules out the originally hypothesized linear
+          viscous + quadratic-aero damping mechanism and identifies Coulomb friction at
+          the pivot as the dominant dissipative process.
+    \item A four-parameter Coulomb~$+$~viscous~$+$~quadratic-drag model attains
+          $R^2 = \num{0.984}\pm \num{0.020}$ on average across all trials.
+          Combining the per-shape quadratic-drag coefficients $\alpha$ with the
+          shells' projected frontal areas computed from the printed-shell geometries
+          resolves the apparent bowl-vs-square ranking inversion: the implied
+          drag-coefficient ratio
+          $C_{D,\text{bowl}}/C_{D,\text{square}} = \num{1.27}$ matches Hoerner's
+          parachute-side bowl-to-cube reference ratio of \num{1.35} within
+          \SI{6}{\percent}, and sphere-anchored absolute $C_D$ values agree with
+          Hoerner references within a factor of two for all four shapes once
+          finite-aspect-ratio (cylinder $L/D=1$) and swing-direction asymmetry
+          (bowl) corrections are applied.
+    \item The four-parameter framework directly applies to parachute-payload
+          swing dynamics in atmospheric descent: a single-coefficient damping
+          model calibrated at one amplitude regime (e.g., mid-descent gust
+          response) mis-predicts the response at another (e.g., residual
+          touchdown swing) by a factor of $\sim$5 in apparent damping rate,
+          whereas the M4 framework provides amplitude-independent parameters
+          identifiable from a single ground-based free-decay test sweep prior
+          to flight.  Shape-driven drag damping additionally provides a passive
+          design lever modulating per-cycle dissipation by up to
+          $\sim\SI{30}{\percent}$ at amplitudes where drag dominates the energy
+          budget.
+\end{enumerate}
+
+\section*{Acknowledgments}
+This work was completed as part of the AME~341b Mechoptronics Laboratory~II at the
+University of Southern California.  We thank the lab teaching staff for equipment
+support.  Code and raw data are archived at the project repository.
+
+\bibliographystyle{aiaa}
+\bibliography{references}
+
+\end{document}

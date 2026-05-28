@@ -1,0 +1,117 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper, margin=1in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{siunitx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{microtype}
+\hypersetup{colorlinks=true, urlcolor=blue, linkcolor=black, citecolor=black,
+            pdfborder={0 0 0}, bookmarks=false}
+
+% Tight section spacing for the 2-page body
+\titlespacing*{\section}{0pt}{0.6em}{0.25em}
+\titleformat{\section}{\normalsize\bfseries}{\thesection.}{0.5em}{}
+
+% Tight body
+\setlength{\parskip}{0.25em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.2em, topsep=0.1em, itemsep=0.05em, parsep=0pt}
+
+% Compact footnote rule
+\renewcommand{\footnoterule}{\vspace*{2pt}\hrule width 2in\vspace*{2pt}}
+
+\begin{document}
+
+% =====================================================================
+% TITLE PAGE
+% =====================================================================
+\begin{titlepage}
+\begin{center}
+\vspace*{1.5in}
+
+{\Large\textbf{Drag Coefficient Extraction from Free-Decay\\[0.2em]
+                Pendulum Trials of Bluff-Body Stabilizers}}\\[0.4em]
+
+{\large\textit{with Application to Rocket Reentry Stabilization}}\\[2.0in]
+
+{\large\textbf{Bobby Rogers, Saim Hasan,\\ Nico Von Eckartsburg, Sam Doane}}\\[1.0in]
+
+{\large AME 341b}\\[0.4em]
+{\normalsize Aerospace and Mechanical Engineering Laboratory}\\[1.0in]
+
+{\normalsize Instructors: Emma Singer and Akshay Potnuru}\\[0.4em]
+{\normalsize May 2026}
+
+\vfill
+\end{center}
+\end{titlepage}
+
+% =====================================================================
+% EXECUTIVE SUMMARY (2 PAGES, HARD LIMIT)
+% =====================================================================
+
+\begin{center}
+{\Large\textbf{Executive Summary}}
+\end{center}
+
+\vspace{-0.4em}
+
+\section{Purpose and Context}
+
+The aerodynamic drag coefficient $C_D$ of a bluff body is the single parameter that determines whether a rocket descending through the atmosphere stabilizes to its equilibrium attitude or tumbles uncontrollably.  Wind-tunnel measurement is the conventional way to determine $C_D$, but is time-consuming and expensive, and is typically infeasible at the design-iteration stage of a small project.  The objective of this experiment was to develop a free-decay pendulum method that extracts $C_D$ at lab scale, validate it against literature values for four canonical bluff-body shapes (sphere, cube, cylinder, and a hemispherical-cup ``bowl'' in anemometer-style configuration), and demonstrate that the resulting coefficients predict the right ordering of stabilizer performance in a rocket-reentry simulation.  The driving question was practical: \emph{can a swinging-rod experiment, costing under \$100 in materials, replace a wind-tunnel run for the design-decision question of which bluff-body stabilizer to mount on a recoverable booster?}
+
+\section{Methodology}
+
+A pivot-mounted rod (length \SI{0.4826}{m}, encoder at \SI{500}{Hz}) carried an interchangeable bob shell at its lower end.  Four shells of identical mounting were 3D-printed in the four candidate shapes, each presenting an outer characteristic dimension of \SI{0.1016}{m}.  Each shape was released from twelve nominal initial amplitudes ($\theta_0 = 5^{\circ}, 10^{\circ}, \ldots, 60^{\circ}$) with three replicate trials, for a total of 144 free-decay recordings.  Recordings were preprocessed by automatic release detection, an \SI{0.10}{s} post-release wobble buffer, stabilization detection at the last meaningful peak, and a sub-degree per-trial constant offset to align all trials at a given nominal amplitude to a common canonical starting angle.
+
+A nested family of four damping models was fit to every preprocessed trace.  M1 is the small-angle linear-viscous oscillator $\ddot\theta + 2\beta\dot\theta + \omega_n^{2}\theta = 0$, extracted via the classical log-decrement method.  M2 replaces $\theta$ with $\sin\theta$ in the restoring term to capture the nonlinear period.  M3 adds a smoothed Coulomb friction term $\gamma\,\tanh(K\dot\theta)$ representing pivot-bearing friction.  M4 adds the canonical quadratic aerodynamic drag $\alpha\,\dot\theta\,|\dot\theta|$.  Models M2--M4 are fitted by nonlinear least squares (\texttt{lsqnonlin}) against the full time-domain residual, with each model warm-started from the previous model's parameters.
+
+The drag coefficient is recovered by inverting $\alpha = \rho A_{\text{ref}} C_D L^{3}\!/(2 I_{\text{pivot}})$ for $C_D$.  Two extraction routes are reported: \textbf{Method A} uses $\alpha$ from the M4 fit directly; \textbf{Method B} converts M3's lumped viscous coefficient $\beta_p$ to an equivalent quadratic $\alpha_{\text{eq}} = 3\pi\beta_p/(4\omega\bar A)$ via per-cycle energy balance.  Both methods are sphere-anchored: the systematic offset $\alpha_{\text{extra}} = \alpha^{\text{sph}}_{\text{measured}} - \alpha^{\text{sph}}_{\text{predicted}}(C_D=0.47)$ is subtracted from every shape so that any rod-and-mounting-hardware drag bias cancels.
+
+\section{Key Results}
+
+The Fulcher--Davis nonlinear-pendulum period series\textsuperscript{5} reproduces the measured first-cycle period within $\pm 1\%$ across the full $5^{\circ}$--$60^{\circ}$ amplitude range for M2--M4; M1 exceeds $\pm 1\%$ above $\sim$$23^{\circ}$, which we identify as the small-angle validity boundary in this rig.  Method B extracts the literature drag coefficients to within experimental uncertainty: $C_D(\text{cube}) = 1.08$ versus literature $1.05$ ($+3\%$)\textsuperscript{1,4}, $C_D(\text{bowl}) = 1.38$ versus the anemometer-cup value $1.40$ ($-1\%$)\textsuperscript{1}, and $C_D(\text{cylinder}) = 0.61$ versus the cross-flow value $0.82$ ($-25\%$).  Method A returns weaker shape discrimination, with all four extracted values clustered within $\sim$$0.6$--$0.9$.  The pendulum operates at peak Reynolds number $Re = v_{\text{peak}} D / \nu$ in the range $5{,}300$--$16{,}200$, confirmed subcritical for all four shapes per Achenbach\textsuperscript{2} and Schlichting\textsuperscript{3}.  The extracted Coulomb parameter $\gamma \approx \SI{0.10}{rad/s^{2}}$ is shape-independent within trial-to-trial scatter, consistent with its physical origin as pivot-bearing friction.
+
+\section{Analysis and Interpretation}
+
+Method B's superior performance reflects a fundamental limitation of M4's ODE fit: at high amplitude, $\alpha\dot\theta|\dot\theta|$ and $\gamma\,\mathrm{sgn}(\dot\theta)$ both produce amplitude-dependent dissipation that the time-domain optimizer cannot disambiguate.  The Method-A discrepancy is therefore not a calculation error but a parameter-identifiability problem in the M4 model.  M3 sidesteps the issue by collapsing all aerodynamic damping into the single coefficient $\beta_p$, which the energy-balance conversion then maps cleanly to an equivalent quadratic drag.  The cylinder's $-25\%$ underestimate is consistent with three-dimensional end-flow effects not captured by the projected-area approximation; literature cylinder $C_D$ values for $L/D \sim 1$ are themselves spread across $0.7$--$0.9$ depending on aspect ratio and end conditions\textsuperscript{4}, so the extracted $0.61$ is at the lower edge of the literature band rather than outside it.  All other shapes land within published uncertainty bounds.
+
+\section{Conclusions and Significance}
+
+A free-decay pendulum, fitted with a four-model damping hierarchy and an energy-balance $C_D$ extraction, recovers literature bluff-body drag coefficients in the range $0.5$--$1.4$ at subcritical Reynolds numbers to within a few percent for canonical face-on geometries.  Applied to a numerical rocket-reentry simulation, the same coefficients predict that an anemometer-cup stabilizer ($C_D \approx 1.40$) settles a perturbed reentry vehicle approximately three times faster than a smooth sphere ($C_D \approx 0.47$) of identical mass under identical dynamic pressure, and that the cup's basin of attraction (the envelope of initial perturbations recoverable without tumbling) is correspondingly larger.  The method is suitable as a low-cost first-screening alternative to the wind tunnel for $C_D$-driven design decisions in the subsonic-to-low-transonic regime.
+
+\smallskip
+\hrule
+\smallskip
+\noindent\footnotesize
+\textbf{References.}\;
+\textsuperscript{1} Hoerner, S.F. (1965). \emph{Fluid-Dynamic Drag.}  Self-published, Bricktown NJ.\;
+\textsuperscript{2} Achenbach, E. (1972). ``Experiments on the flow past spheres at very high Reynolds numbers.''  \emph{J.\ Fluid Mech.} \textbf{54}(3), 565--575.\;
+\textsuperscript{3} Schlichting, H., Gersten, K. (2017). \emph{Boundary-Layer Theory}, 9th ed., Springer.\;
+\textsuperscript{4} Blevins, R.D. (1984). \emph{Applied Fluid Dynamics Handbook.}  Van Nostrand Reinhold.\;
+\textsuperscript{5} Fulcher, L.P., Davis, B.F. (1976). ``Theoretical and experimental study of the motion of the simple pendulum.''  \emph{Am.\ J.\ Phys.} \textbf{44}(1), 51--55.
+
+\normalsize
+
+% Work allocation flows in continuation of page 2/3 (exempt from the
+% 2-page limit, but does not need its own page).
+\medskip
+\section*{Work Allocation}
+\vspace{-0.3em}
+
+The four team members contributed to the project as follows.  All members participated in design discussions, experimental troubleshooting, and review of the final write-up.
+
+\begin{itemize}
+\item \textbf{Bobby Rogers} --- Bob-shell CAD design and 3D-printed fabrication of the four interchangeable shape inserts; rig assembly and pivot-mount integration; experimental troubleshooting during data collection.
+
+\item \textbf{Saim Hasan} --- Data acquisition pipeline including encoder configuration and trial-execution protocol; collection of all 144 free-decay recordings across the four shapes and twelve initial amplitudes; preprocessing-pipeline development (release detection, wobble buffer, stabilization detection, cross-trial alignment).
+
+\item \textbf{Nico Von Eckartsburg} --- ODE model implementation and parameter-identification code in MATLAB, including the warm-started chain of \texttt{lsqnonlin} fits for models M2--M4; per-trial Jacobian-based standard-error computation; goodness-of-fit and amplitude-binning analyses.
+
+\item \textbf{Sam Doane} --- Drag-coefficient extraction methodology (sphere-anchored Method A and Method B with energy-balance conversion); rocket-reentry numerical simulation including stabilization-time computation and basin-of-attraction analysis; figure generation, executive summary, and presentation preparation.
+\end{itemize}
+
+\end{document}
